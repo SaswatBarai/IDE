@@ -1,0 +1,154 @@
+@import 'tailwindcss';
+@import '@fontsource-variable/inter';
+@import '@fontsource-variable/jetbrains-mono';
+
+@custom-variant dark (&:is(.dark *));
+
+/*
+ * Design tokens.
+ * One small palette drives both the application chrome and the Monaco themes
+ * (see src/editor/themes.ts, which mirrors these values). Keep it small:
+ * three surface levels, one border, two text levels, one accent.
+ */
+
+/* Light theme (secondary) */
+:root {
+  color-scheme: light;
+
+  --background: #ffffff; /* editor surface */
+  --foreground: #1f2328;
+  --surface: #f6f7f9; /* side panel, bottom panel, inactive tabs */
+  --chrome: #eceef2; /* top bar, activity bar, status bar */
+  --border: #dcdfe5;
+  --input: #cfd3da;
+  --ring: #1f6feb;
+
+  --muted: #eef0f3;
+  --muted-foreground: #5f6673;
+  --accent: #e3e6eb; /* hover */
+  --accent-foreground: #1f2328;
+
+  --primary: #1f6feb;
+  --primary-foreground: #ffffff;
+  --secondary: #e6e9ee;
+  --secondary-foreground: #1f2328;
+  --success: #1a7f37;
+  --success-foreground: #ffffff;
+  --warning: #9a6700;
+  --destructive: #cf222e;
+
+  --popover: #ffffff;
+  --popover-foreground: #1f2328;
+  --card: #ffffff;
+  --card-foreground: #1f2328;
+
+  --radius: 0.25rem;
+}
+
+/* Dark theme (primary) */
+.dark {
+  color-scheme: dark;
+
+  --background: #17191e;
+  --foreground: #d5d8de;
+  --surface: #1c1f25;
+  --chrome: #121418;
+  --border: #2a2e36;
+  --input: #343945;
+  --ring: #4c9aff;
+
+  --muted: #22262d;
+  --muted-foreground: #8a909b;
+  --accent: #262a32;
+  --accent-foreground: #e6e8ec;
+
+  --primary: #2a75d8;
+  --primary-foreground: #ffffff;
+  --secondary: #2a2f38;
+  --secondary-foreground: #d5d8de;
+  --success: #238636;
+  --success-foreground: #ffffff;
+  --warning: #d29922;
+  --destructive: #f85149;
+
+  --popover: #1f2228;
+  --popover-foreground: #d5d8de;
+  --card: #1c1f25;
+  --card-foreground: #d5d8de;
+}
+
+@theme inline {
+  --font-sans: 'Inter Variable', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --font-mono: 'JetBrains Mono Variable', 'Cascadia Code', Consolas, ui-monospace, monospace;
+
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-surface: var(--surface);
+  --color-chrome: var(--chrome);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-success: var(--success);
+  --color-success-foreground: var(--success-foreground);
+  --color-warning: var(--warning);
+  --color-destructive: var(--destructive);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+
+  --radius-sm: calc(var(--radius) - 1px);
+  --radius-md: var(--radius);
+  --radius-lg: calc(var(--radius) + 2px);
+
+  /*
+   * Authentication UI palette. Fixed values, deliberately NOT theme-dependent:
+   * the login page and user menu stay white in both IDE themes.
+   */
+  --color-auth-ink: #111827; /* primary text, primary button */
+  --color-auth-muted: #6b7280; /* secondary text */
+  --color-auth-line: #e5e7eb; /* borders, dividers */
+  --color-auth-input: #d1d5db; /* input borders */
+  --color-auth-hover: #f3f4f6; /* hover surfaces */
+  --color-auth-error: #dc2626;
+
+}
+
+
+@layer base {
+  * {
+    @apply border-border;
+  }
+
+  html,
+  body,
+  #root {
+    height: 100%;
+    overflow: hidden;
+  }
+
+  body {
+    @apply bg-background font-sans text-foreground antialiased;
+    font-size: 13px;
+    font-feature-settings: 'cv11', 'ss01';
+  }
+
+  /* Thin, unobtrusive scrollbars for non-Monaco scroll areas. */
+  * {
+    scrollbar-width: thin;
+    scrollbar-color: color-mix(in oklab, var(--muted-foreground) 35%, transparent) transparent;
+  }
+
+  button:not(:disabled),
+  [role='button']:not(:disabled) {
+    cursor: default;
+  }
+}
