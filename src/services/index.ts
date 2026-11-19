@@ -9,7 +9,7 @@ import { createHttpClient } from './api/httpClient'
 import { supabaseAuthService, type AuthService } from './auth/authService'
 import { createHttpExecutionService, type ExecutionService } from './execution/executionService'
 import { createSupabaseWorkspaceStorage, type WorkspaceStorage } from './storage/workspaceStorage'
-import { placeholderSubmissionService, type SubmissionService } from './submission/submissionService'
+import { createHttpSubmissionService, type SubmissionService } from './submission/submissionService'
 
 export interface AppServices {
   auth: AuthService
@@ -43,7 +43,7 @@ const http = createHttpClient({ baseUrl: apiConfig.baseUrl, getAuthToken: () => 
 export const services: AppServices = {
   auth,
   execution: createHttpExecutionService(http),
-  submission: placeholderSubmissionService,
+  submission: createHttpSubmissionService(http),
   storage: createSupabaseWorkspaceStorage(),
 }
 

@@ -29,7 +29,7 @@ export function DashboardView() {
 
   const totalCandidates = candidates.length
   const completedCount = candidates.filter((c) => c.status === 'Completed' || c.status === 'Reviewed').length
-  const avgScore = Math.round(candidates.reduce((acc, c) => acc + c.score, 0) / candidates.length)
+  const avgScore = candidates.length > 0 ? Math.round(candidates.reduce((acc, c) => acc + c.score, 0) / candidates.length) : 0
   const totalQuestionsSubmitted = candidates.reduce((acc, c) => acc + c.questionsAttempted, 0)
 
   return (

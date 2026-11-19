@@ -1,20 +1,29 @@
+import type { HttpClient } from '@/services/api/httpClient'
 import type { SubmissionRequest, SubmissionResult } from '@/services/contracts'
 
-/**
- * Submits a solution for grading. Phase 2/3 implementation:
- * `POST /api/submissions` on Express (persisted in PostgreSQL, graded via FastAPI).
- */
 export interface SubmissionService {
   submit(request: SubmissionRequest): Promise<SubmissionResult>
 }
 
-/** Phase 1 placeholder: no submission backend exists yet. */
-export const placeholderSubmissionService: SubmissionService = {
-  async submit(request) {
-    return {
-      status: 'unavailable',
-      submissionId: null,
-      message: `Submission is not available yet. ${request.fileName} was not sent.`,
-    }
-  },
+export function createHttpSubmissionService(http: HttpClient): SubmissionService {
+  return {
+    async submit(request: SubmissionRequest): Promise<SubmissionResult> {
+      try {
+        const response = await http.post<SubmissionResult>('/submissions', {
+          problemId: request.problemId,
+          problemTitle: request.fileName,
+          language: request.language,
+          fileName: request.fileName,
+          source: request.source,
+        })
+        return response
+      } catch (error) {
+        return {
+          status: 'unavailable',
+          submissionId: null,
+          message: error instanceof Error ? error.message : 'Submission failed',
+        }
+      }
+    },
+  }
 }

@@ -1,5 +1,5 @@
 import { useLocation, useNavigate } from 'react-router-dom'
-import { ArrowLeft, ShieldCheck } from 'lucide-react'
+import { RefreshCw, ShieldCheck } from 'lucide-react'
 
 import { Button } from '@/components/ui/button'
 import { useAdminStore } from '@/store/adminStore'
@@ -8,6 +8,8 @@ export function AdminHeader() {
   const location = useLocation()
   const navigate = useNavigate()
   const selectedCandidate = useAdminStore((s) => s.getSelectedCandidate())
+  const fetchCandidates = useAdminStore((s) => s.fetchCandidates)
+  const isLoading = useAdminStore((s) => s.isLoading)
 
   let currentTabLabel = 'Dashboard'
   if (location.pathname.includes('/admin/candidates/') || location.pathname.includes('/admin/candidate-details')) {
@@ -50,12 +52,13 @@ export function AdminHeader() {
         <Button
           variant="outline"
           size="sm"
-          onClick={() => navigate('/student')}
-          className="h-8 gap-1.5 px-3 text-xs border-border bg-background hover:bg-accent font-medium shadow-2xs"
-          title="Open Student IDE (/student)"
+          onClick={() => void fetchCandidates()}
+          disabled={isLoading}
+          className="h-8 gap-1.5 px-2.5 text-xs border-border bg-background hover:bg-accent font-medium shadow-2xs"
+          title="Refresh data from database"
         >
-          <ArrowLeft className="size-3.5 text-primary" />
-          <span>Student IDE</span>
+          <RefreshCw className={`size-3.5 ${isLoading ? 'animate-spin text-primary' : 'text-muted-foreground'}`} />
+          <span className="hidden sm:inline">Refresh</span>
         </Button>
       </div>
     </header>

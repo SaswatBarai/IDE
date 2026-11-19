@@ -144,11 +144,13 @@ export function CandidatesView() {
                       <td className="px-4 py-3 font-medium text-foreground">
                         <div className="flex items-center gap-2.5">
                           <div className="flex size-7 shrink-0 items-center justify-center rounded-full bg-primary/10 text-[11px] font-bold text-primary">
-                            {candidate.name
-                              .split(' ')
+                            {(candidate.name || 'Student')
+                              .trim()
+                              .split(/\s+/)
+                              .filter(Boolean)
                               .map((n) => n[0])
                               .join('')
-                              .toUpperCase()}
+                              .toUpperCase() || 'S'}
                           </div>
                           <div>
                             <div className="font-semibold text-foreground">{candidate.name}</div>

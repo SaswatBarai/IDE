@@ -137,7 +137,7 @@ export function CodingAnswersView() {
                 className="h-8 gap-1.5 text-xs border-amber-500/30 text-amber-500 hover:bg-amber-500/10"
               >
                 <Flame className="size-3.5 text-amber-500" />
-                <span>{question.heatmapGenerated ? 'View Heatmap' : 'Generate Heatmap'}</span>
+                <span>{question.heatmapGenerated ? 'Show Heatmap' : 'Generate Heatmap'}</span>
               </Button>
             )}
 

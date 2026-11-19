@@ -1,6 +1,5 @@
 import { useLocation, useNavigate } from 'react-router-dom'
 import {
-  ArrowLeft,
   ChevronRight,
   FileCode2,
   Flame,
@@ -12,7 +11,6 @@ import {
   Users,
 } from 'lucide-react'
 
-import { Button } from '@/components/ui/button'
 import { cn } from '@/lib/utils'
 import { useAdminStore } from '@/store/adminStore'
 import { useUiStore } from '@/store/uiStore'
@@ -134,20 +132,9 @@ export function AdminSidebar() {
         })}
       </nav>
 
-      {/* Footer & Route Back to Student IDE */}
-      <div className="border-t border-border p-3 space-y-2">
-        <Button
-          variant="outline"
-          size="sm"
-          className="w-full justify-start gap-2 text-xs border-border bg-background hover:bg-accent"
-          onClick={() => navigate('/student')}
-          title="Switch to Student IDE (/student)"
-        >
-          <ArrowLeft className="size-3.5 text-primary" />
-          <span>Switch to /student IDE</span>
-        </Button>
-
-        <div className="flex items-center justify-between pt-1 text-[11px] text-muted-foreground">
+      {/* Footer */}
+      <div className="border-t border-border p-3">
+        <div className="flex items-center justify-between text-[11px] text-muted-foreground">
           <span className="truncate">Admin Session Active</span>
           <button
             type="button"

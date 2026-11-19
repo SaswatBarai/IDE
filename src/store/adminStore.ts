@@ -6,6 +6,8 @@ import type { AdminNavTab, Candidate, QuestionAnswer } from '@/types/admin'
 interface AdminState {
   currentTab: AdminNavTab
   candidates: Candidate[]
+  isLoading: boolean
+  error: string | null
   selectedCandidateId: string
   selectedQuestionId: string
   searchQuery: string
@@ -26,6 +28,8 @@ interface AdminState {
   }
 
   // Actions
+  fetchCandidates: () => Promise<void>
+  createCandidate: (name: string, email: string) => Promise<boolean>
   setTab: (tab: AdminNavTab) => void
   selectCandidate: (candidateId: string) => void
   selectQuestion: (questionId: string) => void
@@ -50,11 +54,63 @@ interface AdminState {
 export const useAdminStore = create<AdminState>()((set, get) => ({
   currentTab: 'dashboard',
   candidates: INITIAL_CANDIDATES,
+  isLoading: false,
+  error: null,
   selectedCandidateId: INITIAL_CANDIDATES[0].id,
   selectedQuestionId: INITIAL_CANDIDATES[0].questions[0].id,
   searchQuery: '',
   statusFilter: 'all',
   assessmentFilter: 'all',
+
+  fetchCandidates: async () => {
+    set({ isLoading: true, error: null })
+    try {
+      const res = await fetch('/api/v1/admin/candidates')
+      if (!res.ok) {
+        throw new Error(`Failed to load: ${res.statusText}`)
+      }
+      const data = await res.json()
+      if (Array.isArray(data.candidates) && data.candidates.length > 0) {
+        const firstCand = data.candidates[0]
+        const firstQ = firstCand.questions?.[0]?.id ?? ''
+        set({
+          candidates: data.candidates,
+          selectedCandidateId: firstCand.id,
+          selectedQuestionId: firstQ,
+          isLoading: false,
+        })
+      } else {
+        // If database has 0 candidates, show empty array
+        set({
+          candidates: [],
+          selectedCandidateId: '',
+          selectedQuestionId: '',
+          isLoading: false,
+        })
+      }
+    } catch (err) {
+      // If error or offline, fallback safely
+      set({
+        error: err instanceof Error ? err.message : 'Error fetching candidates',
+        isLoading: false,
+      })
+    }
+  },
+
+  createCandidate: async (name: string, email: string) => {
+    try {
+      const res = await fetch('/api/v1/admin/candidates', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ name, email }),
+      })
+      if (!res.ok) return false
+      await get().fetchCandidates()
+      return true
+    } catch {
+      return false
+    }
+  },
 
   codeViewerModal: {
     isOpen: false,

@@ -231,13 +231,13 @@ export function CandidateDetailsView() {
                             className={cn(
                               'h-7 gap-1 text-[11px] border-border',
                               q.heatmapGenerated
-                                ? 'bg-amber-500/10 text-amber-500 border-amber-500/30 hover:bg-amber-500/20'
+                                ? 'bg-amber-500/10 text-amber-500 border-amber-500/30 hover:bg-amber-500/20 font-semibold'
                                 : 'hover:bg-accent text-muted-foreground hover:text-foreground',
                             )}
-                            title="Generate/View Heatmap for this question"
+                            title="View/Generate Heatmap for this question"
                           >
-                            <Flame className={cn('size-3', q.heatmapGenerated ? 'text-amber-500' : 'text-amber-500')} />
-                            <span>{q.heatmapGenerated ? 'Heatmap Ready' : 'Heatmap'}</span>
+                            <Flame className="size-3 text-amber-500" />
+                            <span>{q.heatmapGenerated ? 'Show Heatmap' : 'Generate Heatmap'}</span>
                           </Button>
                         )}
 

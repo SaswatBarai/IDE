@@ -24,9 +24,9 @@ export const INITIAL_CANDIDATES: Candidate[] = [
         testCasesPassed: 10,
         totalTestCases: 10,
         submittedAt: 'Nov 14, 2026, 10:48 AM',
-        timeSpent: '28 mins',
+        timeSpent: '30 mins',
         keystrokesCount: 1420,
-        heatmapGenerated: false,
+        heatmapGenerated: true,
         code: `import java.util.*;
 
 public class Main {

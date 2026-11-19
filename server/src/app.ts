@@ -5,12 +5,16 @@ import type { Logger } from 'pino'
 import type { SupabaseClient } from '@supabase/supabase-js'
 
 import type { Env } from './config/env.js'
+import { createAdminController } from './controllers/admin.controller.js'
 import { createExecutionController } from './controllers/execution.controller.js'
+import { createSubmissionController } from './controllers/submission.controller.js'
 import { authenticate } from './middleware/auth.js'
 import { errorHandler, notFound } from './middleware/errorHandler.js'
 import { executionRateLimit, InMemoryRateLimitStore, type RateLimitStore } from './middleware/rateLimit.js'
 import { requestContext } from './middleware/requestContext.js'
+import { adminRoutes } from './routes/admin.routes.js'
 import { executionRoutes } from './routes/execution.routes.js'
+import { submissionRoutes } from './routes/submission.routes.js'
 import type { ExecutionClient } from './services/execution/executionClient.js'
 import { ExecutionService } from './services/execution/executionService.js'
 
@@ -50,12 +54,17 @@ export function createApp({ env, logger, executionClient, rateLimitStore, supaba
     maxConcurrent: env.RATE_LIMIT_MAX_CONCURRENT,
   })
 
+  const submissionController = createSubmissionController(supabase ?? null, logger)
+  const adminController = createAdminController(supabase ?? null, logger)
+
   const api = express.Router()
   api.get('/health', async (_req, res) => {
     const executionUp = await executionService.isServiceUp()
     res.status(200).json({ status: 'ok', executionService: executionUp ? 'up' : 'down' })
   })
   api.use('/execution', executionRoutes(controller, runThrottle))
+  api.use('/submissions', submissionRoutes(submissionController))
+  api.use('/admin', adminRoutes(adminController))
 
   app.use('/api/v1', api)
   app.use(notFound)
