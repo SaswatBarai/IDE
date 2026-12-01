@@ -24,7 +24,11 @@ declare module 'express-serve-static-core' {
  * It never rejects by itself — routes opt in to enforcement with `requireAuth()`.
  * On success `req.clientKey` becomes the user id, so throttling is per user.
  */
-export function authenticate(supabase: SupabaseClient | null, logger: Logger, allowedProviders: readonly string[]) {
+export function authenticate(
+  supabase: SupabaseClient | null,
+  logger: Logger,
+  allowedProviders: readonly string[],
+) {
   return async (req: Request, _res: Response, next: NextFunction) => {
     req.authState = 'anonymous'
 

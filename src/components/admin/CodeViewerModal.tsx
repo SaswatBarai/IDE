@@ -1,8 +1,9 @@
 import { useState } from 'react'
-import { Check, CheckCircle2, Code2, Copy, Flame, X } from 'lucide-react'
+import { Check, Code2, Copy, Flame, X } from 'lucide-react'
 
 import { Button } from '@/components/ui/button'
 import { LANGUAGES } from '@/config/languages'
+import { formatDateTime } from '@/lib/formatDate'
 import { useAdminStore } from '@/store/adminStore'
 
 export function CodeViewerModal() {
@@ -10,6 +11,7 @@ export function CodeViewerModal() {
   const closeModal = useAdminStore((s) => s.closeCodeModal)
   const candidates = useAdminStore((s) => s.candidates)
   const openHeatmapModal = useAdminStore((s) => s.openHeatmapModal)
+  const heatmaps = useAdminStore((s) => s.heatmaps)
 
   const [copied, setCopied] = useState(false)
 
@@ -51,18 +53,20 @@ export function CodeViewerModal() {
           </div>
 
           <div className="flex items-center gap-2">
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={() => {
-                closeModal()
-                openHeatmapModal(candidate.id, question.id)
-              }}
-              className="h-7 gap-1 text-[11px] border-amber-500/30 text-amber-500 hover:bg-amber-500/10"
-            >
-              <Flame className="size-3 text-amber-500" />
-              <span>{question.heatmapGenerated ? 'Show Heatmap' : 'Generate Heatmap'}</span>
-            </Button>
+            {question.hasActivity && (
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => {
+                  closeModal()
+                  openHeatmapModal(candidate.id, question.id)
+                }}
+                className="h-7 gap-1 text-[11px] border-amber-500/30 text-amber-500 hover:bg-amber-500/10"
+              >
+                <Flame className="size-3" />
+                <span>{heatmaps[question.id] ? 'Show Heatmap' : 'Generate Heatmap'}</span>
+              </Button>
+            )}
 
             <Button
               variant="outline"
@@ -104,16 +108,9 @@ export function CodeViewerModal() {
           </div>
         </div>
 
-        {/* Evaluation Summary Footer */}
+        {/* Footer */}
         <div className="border-t border-border bg-muted/20 p-3 px-4 flex items-center justify-between text-xs text-muted-foreground">
-          <div className="flex items-center gap-3">
-            <span className="flex items-center gap-1.5 text-emerald-500 font-medium">
-              <CheckCircle2 className="size-3.5" />
-              {question.score ?? 'Submitted'}
-            </span>
-            <span>Time Spent: <strong className="text-foreground">{question.timeSpent ?? 'N/A'}</strong></span>
-            <span>Keystrokes: <strong className="text-foreground">{question.keystrokesCount?.toLocaleString() ?? 0}</strong></span>
-          </div>
+          <span>Submitted: {formatDateTime(question.submittedAt)}</span>
 
           <Button variant="secondary" size="sm" onClick={closeModal} className="h-7 text-xs">
             Close

@@ -9,8 +9,8 @@ import {
   RotateCcw,
 } from 'lucide-react'
 
-import { CursorMovementGrid } from '@/components/admin/heatmap/CursorMovementGrid'
 import { LineActivityHeatmap } from '@/components/admin/heatmap/LineActivityHeatmap'
+import { MatrixHeatmap } from '@/components/admin/heatmap/MatrixHeatmap'
 import { SessionActivityTimeline } from '@/components/admin/heatmap/SessionActivityTimeline'
 import { Button } from '@/components/ui/button'
 import { cn } from '@/lib/utils'
@@ -46,7 +46,7 @@ export function QuestionHeatmapViewer({
               <div>
                 <div className="flex items-center gap-2">
                   <h3 className="text-base font-bold text-foreground">
-                    {question.title} · Telemetry Heatmap
+                    {question.title} · Activity Heatmap
                   </h3>
                   <span className="rounded bg-secondary px-2 py-0.5 text-[11px] font-mono font-semibold uppercase text-secondary-foreground">
                     {question.language}
@@ -57,7 +57,7 @@ export function QuestionHeatmapViewer({
                   </span>
                 </div>
                 <p className="mt-1 text-xs text-muted-foreground">
-                  Candidate: <strong>{candidate.name}</strong> ({candidate.id}) · Assessment: {candidate.assessmentName} · Duration: {heatmapData.sessionDurationMinutes} mins
+                  Candidate: <strong>{candidate.name}</strong> ({candidate.id}) · Assessment: {candidate.assessmentName ?? '—'} · File open: {heatmapData.sessionDurationMinutes} min
                 </p>
               </div>
             </div>
@@ -94,13 +94,13 @@ export function QuestionHeatmapViewer({
 
           <div className="rounded-lg border border-border/70 bg-muted/20 p-3">
             <span className="text-[10.5px] uppercase font-bold tracking-wider text-muted-foreground block">
-              Most Active Section
+              Most Time Spent On
             </span>
             <span className="mt-1 text-xl font-bold font-mono text-primary block">
-              {heatmapData.summary.mostActiveSection}
+              {heatmapData.summary.mostTimeLine}
             </span>
             <span className="text-[10.5px] text-muted-foreground mt-0.5 block">
-              Core algorithm implementation
+              Longest total cursor time
             </span>
           </div>
 
@@ -112,7 +112,7 @@ export function QuestionHeatmapViewer({
               {heatmapData.summary.highActivityLinesCount} lines (Red)
             </span>
             <span className="text-[10.5px] text-muted-foreground mt-0.5 block">
-              Lines with multiple revisions
+              Compared with the busiest line
             </span>
           </div>
 
@@ -124,7 +124,7 @@ export function QuestionHeatmapViewer({
               {heatmapData.summary.totalKeystrokes.toLocaleString()} events
             </span>
             <span className="text-[10.5px] text-muted-foreground mt-0.5 block">
-              {heatmapData.summary.activeCodingMinutes} active coding mins
+              {heatmapData.summary.activeTime} active · {heatmapData.summary.pastes} pasted · left page {heatmapData.summary.timesAway}×
             </span>
           </div>
         </div>
@@ -171,7 +171,7 @@ export function QuestionHeatmapViewer({
               )}
             >
               <LayoutGrid className="size-3.5" />
-              <span>B. Cursor Movement Grid</span>
+              <span>B. Cursor Time Matrix</span>
             </button>
 
             <button
@@ -190,7 +190,7 @@ export function QuestionHeatmapViewer({
           </div>
 
           <div className="text-[11px] text-muted-foreground font-mono">
-            Question ID: <strong>{question.id}</strong>
+            Submission ID: <strong>{question.id}</strong>
           </div>
         </div>
       </div>
@@ -198,12 +198,8 @@ export function QuestionHeatmapViewer({
       {/* Render Selected View */}
       {activeTab === 'all' && (
         <div className="space-y-6">
-          {/* Section B: Cursor Movement Heatmap */}
-          <CursorMovementGrid
-            data={heatmapData.cursorMovement}
-            questionTitle={question.title}
-            durationMinutes={heatmapData.sessionDurationMinutes}
-          />
+          {/* Section B: Cursor Time Matrix */}
+          <MatrixHeatmap data={heatmapData.matrix} questionTitle={question.title} />
 
           {/* Section A: Line-Wise Coding Activity */}
           <LineActivityHeatmap
@@ -227,11 +223,7 @@ export function QuestionHeatmapViewer({
       )}
 
       {activeTab === 'cursor' && (
-        <CursorMovementGrid
-          data={heatmapData.cursorMovement}
-          questionTitle={question.title}
-          durationMinutes={heatmapData.sessionDurationMinutes}
-        />
+        <MatrixHeatmap data={heatmapData.matrix} questionTitle={question.title} />
       )}
 
       {activeTab === 'timeline' && (

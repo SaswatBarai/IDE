@@ -1,5 +1,5 @@
-import { useEffect, useState } from 'react'
-import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom'
+import { useEffect, useState, type ReactNode } from 'react'
+import { BrowserRouter, Navigate, Outlet, Route, Routes } from 'react-router-dom'
 
 import { refreshExecutionStatus } from '@/actions/ideActions'
 import { bootstrapWorkspace } from '@/actions/workspaceActions'
@@ -9,10 +9,12 @@ import { CandidatesView } from '@/components/admin/CandidatesView'
 import { CodingAnswersView } from '@/components/admin/CodingAnswersView'
 import { DashboardView } from '@/components/admin/DashboardView'
 import { GenerateHeatmapView } from '@/components/admin/GenerateHeatmapView'
+import { LiveMonitorView } from '@/components/admin/LiveMonitorView'
 import { LoginPage } from '@/components/auth/LoginPage'
 import { IdeShell } from '@/components/layout/IdeShell'
 import { TooltipProvider } from '@/components/ui/tooltip'
 import { initMonaco } from '@/editor/monacoSetup'
+import { useActivityReporter } from '@/hooks/useActivityReporter'
 import { useGlobalShortcuts } from '@/hooks/useGlobalShortcuts'
 import { useUnsavedChangesGuard } from '@/hooks/useUnsavedChangesGuard'
 import { initAuth, useAuthStore } from '@/store/authStore'
@@ -24,23 +26,12 @@ const boot = () => (bootPromise ??= Promise.all([initMonaco(), bootstrapWorkspac
 
 type BootState = { status: 'loading' } | { status: 'ready' } | { status: 'error'; message: string }
 
-export default function App() {
+/** The editor (Monaco + saved files) is only needed on /student; the other portals must not wait for it. */
+function StudentRoute() {
   const [state, setState] = useState<BootState>({ status: 'loading' })
-  const theme = useUiStore((s) => s.theme)
-  const session = useAuthStore((s) => s.session)
-  const authLoading = useAuthStore((s) => s.loading)
-
-  useGlobalShortcuts()
-  useUnsavedChangesGuard()
-
-  // Keep the application theme (CSS tokens) in sync; the Monaco theme follows via props.
-  useEffect(() => {
-    document.documentElement.classList.toggle('dark', theme === 'dark')
-  }, [theme])
 
   useEffect(() => {
     let cancelled = false
-    initAuth()
     boot().then(
       () => !cancelled && setState({ status: 'ready' }),
       (error: unknown) =>
@@ -51,22 +42,7 @@ export default function App() {
     }
   }, [])
 
-  // The execution API requires a signed-in user, so ask for its status once we have one.
-  const userId = session?.user.id
-  useEffect(() => {
-    if (userId) void refreshExecutionStatus()
-  }, [userId])
-
-  // Entry gate: there is no guest access. Until someone signs in, only the
-  // full-window login page is shown. The editor keeps booting behind it.
-  if (!authLoading && !session) {
-    return <LoginPage />
-  }
-
-  if (authLoading || state.status === 'loading') {
-    return <div className="h-full bg-background" aria-busy="true" />
-  }
-
+  if (state.status === 'loading') return <div className="h-full bg-background" aria-busy="true" />
   if (state.status === 'error') {
     return (
       <div className="flex h-full items-center justify-center bg-background p-6 text-sm">
@@ -77,25 +53,72 @@ export default function App() {
       </div>
     )
   }
+  return <StudentWorkspace />
+}
+
+/** The IDE itself, sharing the student's activity with the admin live view. */
+function StudentWorkspace() {
+  useActivityReporter()
+  return <IdeShell />
+}
+
+/**
+ * Entry gate for the student IDE: there is no guest access. While the stored
+ * session loads nothing is shown; without a session the visitor gets the sign-in page in place.
+ */
+function RequireSession({ fallback }: { fallback: ReactNode }) {
+  const session = useAuthStore((s) => s.session)
+  const loading = useAuthStore((s) => s.loading)
+
+  if (loading) return <div className="h-full bg-background" aria-busy="true" />
+  if (!session) return <>{fallback}</>
+  return <Outlet />
+}
+
+export default function App() {
+  const theme = useUiStore((s) => s.theme)
+  const session = useAuthStore((s) => s.session)
+
+  useGlobalShortcuts()
+  useUnsavedChangesGuard()
+
+  // Keep the application theme (CSS tokens) in sync; the Monaco theme follows via props.
+  useEffect(() => {
+    document.documentElement.classList.toggle('dark', theme === 'dark')
+  }, [theme])
+
+  useEffect(() => {
+    initAuth()
+  }, [])
+
+  // The execution API requires a signed-in user, so ask for its status once we have one.
+  const userId = session?.user.id
+  useEffect(() => {
+    if (userId) void refreshExecutionStatus()
+  }, [userId])
 
   return (
     <TooltipProvider>
       <BrowserRouter>
         <Routes>
-          {/* Student IDE Route (http://localhost:5173/student) */}
-          <Route path="/student/*" element={<IdeShell />} />
-          <Route path="/student" element={<IdeShell />} />
+          {/* Student IDE (http://localhost:5173/student): sign-in required */}
+          <Route element={<RequireSession fallback={<LoginPage />} />}>
+            <Route path="/student/*" element={<StudentRoute />} />
+            <Route path="/student" element={<StudentRoute />} />
+          </Route>
 
-          {/* Admin Evaluation Portal Routes (http://localhost:5173/admin) */}
+          {/* Admin Evaluation Portal (http://localhost:5173/admin): no sign-in, this computer only */}
           <Route path="/admin" element={<AdminPanel />}>
             <Route index element={<Navigate to="dashboard" replace />} />
             <Route path="dashboard" element={<DashboardView />} />
+            <Route path="live" element={<LiveMonitorView />} />
             <Route path="candidates" element={<CandidatesView />} />
             <Route path="candidates/:id" element={<CandidateDetailsView />} />
             <Route path="candidate-details" element={<CandidateDetailsView />} />
             <Route path="coding-answers" element={<CodingAnswersView />} />
             <Route path="generate-heatmap" element={<GenerateHeatmapView />} />
-            <Route path="*" element={<Navigate to="dashboard" replace />} />
+            {/* Absolute: a relative target here would append to the unknown path and loop. */}
+            <Route path="*" element={<Navigate to="/admin/dashboard" replace />} />
           </Route>
 
           {/* Default entry redirects to /student */}

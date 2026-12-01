@@ -1,7 +1,6 @@
 import { useNavigate } from 'react-router-dom'
 import {
   ArrowRight,
-  Award,
   CheckCircle2,
   ExternalLink,
   FileCode2,
@@ -16,9 +15,7 @@ import type { CandidateStatus } from '@/types/admin'
 
 const STATUS_BADGES: Record<CandidateStatus, { bg: string; text: string; dot: string }> = {
   Completed: { bg: 'bg-emerald-500/10 border-emerald-500/20', text: 'text-emerald-500', dot: 'bg-emerald-500' },
-  'Needs Review': { bg: 'bg-amber-500/10 border-amber-500/20', text: 'text-amber-500', dot: 'bg-amber-500' },
   'In Progress': { bg: 'bg-blue-500/10 border-blue-500/20', text: 'text-blue-500', dot: 'bg-blue-500' },
-  Reviewed: { bg: 'bg-purple-500/10 border-purple-500/20', text: 'text-purple-500', dot: 'bg-purple-500' },
 }
 
 export function DashboardView() {
@@ -28,9 +25,8 @@ export function DashboardView() {
   const viewCandidate = useAdminStore((s) => s.viewCandidate)
 
   const totalCandidates = candidates.length
-  const completedCount = candidates.filter((c) => c.status === 'Completed' || c.status === 'Reviewed').length
-  const avgScore = candidates.length > 0 ? Math.round(candidates.reduce((acc, c) => acc + c.score, 0) / candidates.length) : 0
-  const totalQuestionsSubmitted = candidates.reduce((acc, c) => acc + c.questionsAttempted, 0)
+  const completedCount = candidates.filter((c) => c.status === 'Completed').length
+  const totalSubmissions = candidates.reduce((acc, c) => acc + c.questions.length, 0)
 
   return (
     <div className="space-y-6 p-6">
@@ -38,12 +34,12 @@ export function DashboardView() {
       <div>
         <h2 className="text-xl font-bold tracking-tight text-foreground">Assessment Overview</h2>
         <p className="mt-1 text-xs text-muted-foreground">
-          Monitor candidate progress, review question-wise coding answers, and generate evaluation heatmaps.
+          Monitor candidate progress, review submitted code and generate activity heatmaps.
         </p>
       </div>
 
       {/* KPI Metric Cards */}
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
         <div className="rounded-xl border border-border bg-card p-4 shadow-sm">
           <div className="flex items-center justify-between">
             <span className="text-xs font-medium text-muted-foreground">Total Candidates</span>
@@ -53,7 +49,6 @@ export function DashboardView() {
           </div>
           <div className="mt-2 flex items-baseline gap-2">
             <span className="text-2xl font-bold tracking-tight text-foreground">{totalCandidates}</span>
-            <span className="text-[11px] font-medium text-emerald-500">Active evaluation</span>
           </div>
         </div>
 
@@ -66,32 +61,19 @@ export function DashboardView() {
           </div>
           <div className="mt-2 flex items-baseline gap-2">
             <span className="text-2xl font-bold tracking-tight text-foreground">{completedCount}</span>
-            <span className="text-[11px] text-muted-foreground">of {totalCandidates} submissions</span>
+            <span className="text-[11px] text-muted-foreground">of {totalCandidates} candidates</span>
           </div>
         </div>
 
         <div className="rounded-xl border border-border bg-card p-4 shadow-sm">
           <div className="flex items-center justify-between">
-            <span className="text-xs font-medium text-muted-foreground">Average Assessment Score</span>
-            <div className="flex size-8 items-center justify-center rounded-lg bg-amber-500/10 text-amber-500">
-              <Award className="size-4" />
-            </div>
-          </div>
-          <div className="mt-2 flex items-baseline gap-2">
-            <span className="text-2xl font-bold tracking-tight text-foreground">{avgScore}%</span>
-            <span className="text-[11px] text-emerald-500 font-medium">+4.2% vs avg</span>
-          </div>
-        </div>
-
-        <div className="rounded-xl border border-border bg-card p-4 shadow-sm">
-          <div className="flex items-center justify-between">
-            <span className="text-xs font-medium text-muted-foreground">Questions Answered</span>
+            <span className="text-xs font-medium text-muted-foreground">Submissions</span>
             <div className="flex size-8 items-center justify-center rounded-lg bg-purple-500/10 text-purple-500">
               <FileCode2 className="size-4" />
             </div>
           </div>
           <div className="mt-2 flex items-baseline gap-2">
-            <span className="text-2xl font-bold tracking-tight text-foreground">{totalQuestionsSubmitted}</span>
+            <span className="text-2xl font-bold tracking-tight text-foreground">{totalSubmissions}</span>
             <span className="text-[11px] text-muted-foreground">Code solutions stored</span>
           </div>
         </div>
@@ -103,7 +85,7 @@ export function DashboardView() {
           <div>
             <h3 className="text-sm font-semibold text-foreground">Recent Candidate Submissions</h3>
             <p className="text-[11px] text-muted-foreground">
-              Review candidate information, assessment score, and coding responses
+              Review candidate information and submitted code
             </p>
           </div>
           <Button
@@ -127,12 +109,19 @@ export function DashboardView() {
                 <th className="px-4 py-3">Candidate</th>
                 <th className="px-4 py-3">Candidate ID & Email</th>
                 <th className="px-4 py-3">Assessment Name</th>
-                <th className="px-4 py-3">Questions Attempted</th>
+                <th className="px-4 py-3">Submissions</th>
                 <th className="px-4 py-3">Submission Status</th>
                 <th className="px-4 py-3 text-right">Action</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-border">
+              {candidates.length === 0 && (
+                <tr>
+                  <td colSpan={6} className="px-4 py-8 text-center text-muted-foreground">
+                    No candidates yet. They appear here after a submission.
+                  </td>
+                </tr>
+              )}
               {candidates.map((candidate) => {
                 const badge = STATUS_BADGES[candidate.status]
                 const initials = candidate.name
@@ -156,11 +145,11 @@ export function DashboardView() {
                       <div className="text-[10.5px] font-sans text-muted-foreground/80">{candidate.email}</div>
                     </td>
                     <td className="px-4 py-3 text-foreground/90 font-medium">
-                      {candidate.assessmentName}
+                      {candidate.assessmentName ?? '—'}
                     </td>
                     <td className="px-4 py-3 text-muted-foreground">
                       <span className="inline-flex items-center rounded-md bg-secondary px-2 py-0.5 text-[11px] font-medium text-secondary-foreground font-mono">
-                        {candidate.questionsAttempted} / {candidate.totalQuestions}
+                        {candidate.questions.length}
                       </span>
                     </td>
                     <td className="px-4 py-3">
@@ -222,6 +211,7 @@ export function DashboardView() {
           <ArrowRight className="size-4 text-muted-foreground group-hover:text-primary transition-colors" />
         </div>
 
+
         <div
           onClick={() => {
             setTab('generate-heatmap')
@@ -235,10 +225,10 @@ export function DashboardView() {
             </div>
             <div>
               <h4 className="text-xs font-semibold text-foreground group-hover:text-primary transition-colors">
-                Per-Question Heatmap Generator
+                Per-Submission Heatmap Generator
               </h4>
               <p className="text-[11px] text-muted-foreground">
-                Generate keystroke timeline & density heatmaps on request
+                Line activity, cursor time matrix and timeline from recorded activity
               </p>
             </div>
           </div>

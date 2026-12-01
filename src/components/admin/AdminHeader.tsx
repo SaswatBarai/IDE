@@ -1,5 +1,5 @@
 import { useLocation, useNavigate } from 'react-router-dom'
-import { RefreshCw, ShieldCheck } from 'lucide-react'
+import { RefreshCw } from 'lucide-react'
 
 import { Button } from '@/components/ui/button'
 import { useAdminStore } from '@/store/adminStore'
@@ -16,6 +16,8 @@ export function AdminHeader() {
     currentTabLabel = 'Candidate Details'
   } else if (location.pathname.includes('/admin/candidates')) {
     currentTabLabel = 'All Candidates'
+  } else if (location.pathname.includes('/admin/live')) {
+    currentTabLabel = 'Live Monitor'
   } else if (location.pathname.includes('/admin/coding-answers')) {
     currentTabLabel = 'Coding Answers'
   } else if (location.pathname.includes('/admin/generate-heatmap')) {
@@ -44,11 +46,6 @@ export function AdminHeader() {
 
       {/* Header Actions */}
       <div className="flex items-center gap-3">
-        <div className="hidden sm:flex items-center gap-1.5 rounded-full border border-border bg-background/80 px-2.5 py-1 text-[11px] text-muted-foreground">
-          <ShieldCheck className="size-3.5 text-emerald-500" />
-          <span>Role: System Evaluator</span>
-        </div>
-
         <Button
           variant="outline"
           size="sm"

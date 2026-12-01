@@ -2,9 +2,22 @@ import type { Request, Response, NextFunction } from 'express'
 import type { SupabaseClient } from '@supabase/supabase-js'
 import type { Logger } from 'pino'
 import { AppError } from '../lib/errors.js'
+import type { ActivityStore } from '../services/activity/activityStore.js'
 
-export function createAdminController(supabase: SupabaseClient | null, logger: Logger) {
+export function createAdminController(supabase: SupabaseClient | null, logger: Logger, activityStore: ActivityStore) {
   return {
+    /** The activity recorded for one submission, from which the portal draws its heatmap. */
+    async getActivity(req: Request, res: Response, next: NextFunction) {
+      try {
+        const activity = await activityStore.load(String(req.params.id))
+        if (!activity) return next(new AppError(404, 'NOT_FOUND', 'No activity was recorded for this submission.'))
+        return res.status(200).json({ activity })
+      } catch (err) {
+        logger.error({ err }, 'Error in getActivity')
+        return next(new AppError(500, 'INTERNAL_ERROR', 'Failed to read the recorded activity.'))
+      }
+    },
+
     async getCandidates(_req: Request, res: Response, next: NextFunction) {
       if (!supabase) {
         return next(new AppError(503, 'SERVICE_UNAVAILABLE', 'Database is not configured.'))
@@ -20,10 +33,8 @@ export function createAdminController(supabase: SupabaseClient | null, logger: L
               id,
               assessment_id,
               status,
-              score,
               started_at,
               submitted_at,
-              time_used_mins,
               assessments (
                 id,
                 title,
@@ -37,12 +48,6 @@ export function createAdminController(supabase: SupabaseClient | null, logger: L
               language,
               file_name,
               source_code,
-              status,
-              score,
-              test_cases_passed,
-              test_cases_total,
-              keystrokes_count,
-              time_spent_secs,
               submitted_at
             )
           `)
@@ -53,69 +58,32 @@ export function createAdminController(supabase: SupabaseClient | null, logger: L
           return next(new AppError(500, 'DATABASE_ERROR', 'Could not fetch candidates.'))
         }
 
-        // Map to admin Candidate shape
+        // Only recorded facts are returned. Nothing is graded or measured yet, so
+        // there are no scores, test results, timings or keystroke counts.
         const mapped = (candidates || []).map((cand: any) => {
           const session = cand.assessment_sessions?.[0]
           const assessment = session?.assessments
-          const assessmentName = assessment?.title || 'Coding Assessment'
-
-          const submissions = cand.submissions || []
-          const questions = submissions.map((sub: any) => ({
-            id: sub.problem_id || sub.id,
-            title: sub.problem_title || sub.file_name || 'Problem',
-            language: sub.language || 'python',
-            status: 'Submitted' as const,
-            score: sub.score !== null ? `${sub.score}%` : '10/10 test cases passed',
-            testCasesPassed: sub.test_cases_passed ?? 10,
-            totalTestCases: sub.test_cases_total ?? 10,
-            submittedAt: sub.submitted_at
-              ? new Date(sub.submitted_at).toLocaleString('en-US', {
-                  month: 'short',
-                  day: 'numeric',
-                  year: 'numeric',
-                  hour: '2-digit',
-                  minute: '2-digit',
-                })
-              : 'Recently',
-            timeSpent: sub.time_spent_secs ? `${Math.round(sub.time_spent_secs / 60)} mins` : '15 mins',
-            keystrokesCount: sub.keystrokes_count || 120,
-            heatmapGenerated: true,
-            code: sub.source_code || '',
-          }))
-
-          // Map status
-          let statusText: 'Completed' | 'In Progress' | 'Needs Review' = 'In Progress'
-          if (cand.status === 'completed' || session?.status === 'submitted') {
-            statusText = 'Completed'
-          } else if (cand.status === 'invited') {
-            statusText = 'In Progress'
-          }
-
-          // Calculate average score
-          const overallScore = session?.score ?? (submissions.length > 0 ? 90 : 0)
+          const submissions = [...(cand.submissions || [])].sort((a: any, b: any) =>
+            String(b.submitted_at ?? '').localeCompare(String(a.submitted_at ?? '')),
+          )
 
           return {
             id: cand.id,
-            name: cand.name || 'Anonymous Student',
+            name: cand.name || 'Unnamed candidate',
             email: cand.email,
             avatarUrl: cand.avatar_url,
-            assessmentId: assessment?.id || 'ASSESS-101',
-            assessmentName,
-            assessmentDuration: assessment?.duration_mins ? `${assessment.duration_mins} mins` : '90 mins',
-            submissionTime: session?.submitted_at
-              ? new Date(session.submitted_at).toLocaleDateString('en-US', {
-                  month: 'short',
-                  day: 'numeric',
-                  year: 'numeric',
-                  hour: '2-digit',
-                  minute: '2-digit',
-                })
-              : 'In progress',
-            status: statusText,
-            score: Number(overallScore),
-            questionsAttempted: submissions.length,
-            totalQuestions: Math.max(submissions.length, 1),
-            questions,
+            assessmentName: assessment?.title ?? null,
+            assessmentDuration: assessment?.duration_mins ? `${assessment.duration_mins} mins` : null,
+            submissionTime: session?.submitted_at ?? submissions[0]?.submitted_at ?? null,
+            status: cand.status === 'completed' || session?.status === 'submitted' ? 'Completed' : 'In Progress',
+            questions: submissions.map((sub: any) => ({
+              id: String(sub.id),
+              title: sub.problem_title || sub.file_name || 'Untitled',
+              language: sub.language,
+              submittedAt: sub.submitted_at ?? null,
+              code: sub.source_code || '',
+              hasActivity: activityStore.has(String(sub.id)),
+            })),
           }
         })
 

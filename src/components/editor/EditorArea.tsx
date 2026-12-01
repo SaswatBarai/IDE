@@ -11,6 +11,7 @@ import { useDiagnosticsStore } from '@/store/diagnosticsStore'
 import { useEditorStatusStore } from '@/store/editorStatusStore'
 import { useUiStore } from '@/store/uiStore'
 import { selectActiveFile, useWorkspaceStore } from '@/store/workspaceStore'
+import { trackEditorActivity } from '@/telemetry/trackEditor'
 
 /**
  * Connects the presentational <MonacoEditor> to application state.
@@ -66,7 +67,9 @@ export function EditorArea() {
       syncModel()
 
       const diagnostics = editorBridge.onDiagnosticsChange((d) => useDiagnosticsStore.getState().setDiagnostics(d))
+      const activity = trackEditorActivity(editor)
       editor.onDidDispose(() => {
+        activity.dispose()
         diagnostics?.dispose()
         editorBridge.detach()
       })

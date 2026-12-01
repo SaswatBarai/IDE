@@ -1,7 +1,6 @@
 import { useState } from 'react'
 import {
   Check,
-  CheckCircle2,
   Code2,
   Copy,
   Flame,
@@ -10,6 +9,7 @@ import {
 import { Button } from '@/components/ui/button'
 import { LANGUAGES } from '@/config/languages'
 import { cn } from '@/lib/utils'
+import { formatDateTime } from '@/lib/formatDate'
 import { useAdminStore } from '@/store/adminStore'
 
 export function CodingAnswersView() {
@@ -19,6 +19,7 @@ export function CodingAnswersView() {
   const selectedQuestionId = useAdminStore((s) => s.selectedQuestionId)
   const selectQuestion = useAdminStore((s) => s.selectQuestion)
   const openHeatmapModal = useAdminStore((s) => s.openHeatmapModal)
+  const heatmaps = useAdminStore((s) => s.heatmaps)
 
   const [copied, setCopied] = useState(false)
 
@@ -32,17 +33,17 @@ export function CodingAnswersView() {
     setTimeout(() => setCopied(false), 2000)
   }
 
-  if (!candidate || !question) {
+  if (!candidate) {
     return (
       <div className="flex h-full items-center justify-center p-8 text-center text-xs text-muted-foreground">
-        Select a candidate and question to view submitted answers.
+        No submitted answers yet.
       </div>
     )
   }
 
-  const langDef = Object.values(LANGUAGES).find((l) => l.id === question.language)
-  const langLabel = langDef?.label ?? question.language.toUpperCase()
-  const lines = (question.code ?? '').split('\n')
+  const langDef = Object.values(LANGUAGES).find((l) => l.id === question?.language)
+  const langLabel = langDef?.label ?? question?.language.toUpperCase()
+  const lines = (question?.code ?? '').split('\n')
 
   return (
     <div className="space-y-6 p-6">
@@ -50,7 +51,7 @@ export function CodingAnswersView() {
       <div>
         <h2 className="text-xl font-bold tracking-tight text-foreground">Coding Answers</h2>
         <p className="text-xs text-muted-foreground">
-          Question-wise submitted code with read-only syntax viewer and per-question heatmap inspection.
+          Submitted code in a read-only viewer.
         </p>
       </div>
 
@@ -65,7 +66,7 @@ export function CodingAnswersView() {
           >
             {candidates.map((c) => (
               <option key={c.id} value={c.id}>
-                {c.name} ({c.id}) - {c.assessmentName.slice(0, 24)}…
+                {c.name} ({c.id})
               </option>
             ))}
           </select>
@@ -92,7 +93,14 @@ export function CodingAnswersView() {
         </div>
       </div>
 
+      {!question && (
+        <p className="rounded-xl border border-border bg-card p-8 text-center text-xs text-muted-foreground">
+          This candidate has no submissions.
+        </p>
+      )}
+
       {/* Code Viewer Container */}
+      {question && (
       <div className="rounded-xl border border-border bg-card shadow-sm overflow-hidden">
         {/* Code Viewer Meta Header */}
         <div className="flex flex-col gap-3 border-b border-border bg-muted/30 p-4 sm:flex-row sm:items-center sm:justify-between">
@@ -106,38 +114,25 @@ export function CodingAnswersView() {
                 <span className="rounded bg-secondary px-2 py-0.5 font-mono text-[11px] font-semibold text-secondary-foreground">
                   {langLabel}
                 </span>
-                <span
-                  className={cn(
-                    'rounded border px-2 py-0.5 text-[10.5px] font-medium',
-                    question.status === 'Submitted'
-                      ? 'bg-emerald-500/10 text-emerald-500 border-emerald-500/20'
-                      : 'bg-muted text-muted-foreground border-border',
-                  )}
-                >
-                  {question.status}
-                </span>
               </div>
               <div className="mt-1 flex items-center gap-3 text-[11px] text-muted-foreground">
                 <span>Candidate: <strong className="text-foreground">{candidate.name}</strong></span>
-                {question.timeSpent && <span>Time: {question.timeSpent}</span>}
-                {question.keystrokesCount !== undefined && (
-                  <span>Keystrokes: {question.keystrokesCount.toLocaleString()} events</span>
-                )}
+                <span>Submitted: {formatDateTime(question.submittedAt)}</span>
               </div>
             </div>
           </div>
 
-          {/* Action Buttons: Copy & Heatmap */}
+          {/* Action Buttons */}
           <div className="flex items-center gap-2">
-            {question.status === 'Submitted' && (
+            {question.hasActivity && (
               <Button
                 variant="outline"
                 size="sm"
                 onClick={() => openHeatmapModal(candidate.id, question.id)}
                 className="h-8 gap-1.5 text-xs border-amber-500/30 text-amber-500 hover:bg-amber-500/10"
               >
-                <Flame className="size-3.5 text-amber-500" />
-                <span>{question.heatmapGenerated ? 'Show Heatmap' : 'Generate Heatmap'}</span>
+                <Flame className="size-3.5" />
+                <span>{heatmaps[question.id] ? 'Show Heatmap' : 'Generate Heatmap'}</span>
               </Button>
             )}
 
@@ -172,26 +167,8 @@ export function CodingAnswersView() {
             ))}
           </div>
         </div>
-
-        {/* Test Cases / Evaluation Footer */}
-        {question.status === 'Submitted' && (
-          <div className="border-t border-border bg-muted/20 p-4">
-            <h4 className="text-xs font-semibold text-foreground">Evaluation Results:</h4>
-            <div className="mt-2 flex flex-wrap items-center gap-4 text-xs">
-              <div className="flex items-center gap-1.5 text-emerald-500 font-medium">
-                <CheckCircle2 className="size-3.5" />
-                <span>{question.score ?? 'All Test Cases Passed'}</span>
-              </div>
-              <div className="text-muted-foreground">
-                Total Keystrokes Logged: <strong className="text-foreground">{question.keystrokesCount ?? 1200}</strong>
-              </div>
-              <div className="text-muted-foreground">
-                Time Spent on Problem: <strong className="text-foreground">{question.timeSpent ?? '25 mins'}</strong>
-              </div>
-            </div>
-          </div>
-        )}
       </div>
+      )}
     </div>
   )
 }

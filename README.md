@@ -6,8 +6,7 @@ execution engine.
 - **Phase 1:** editor, tabs, languages, themes, panels. No autocomplete.
 - **Phase 2:** code execution. Run → Node/Express → Python/FastAPI → sandbox → Output panel.
 
-Not included yet: autocomplete, AI, authentication, assessments, submissions,
-test-case scoring, telemetry, proctoring.
+Not included: autocomplete, AI, admin sign-in, assessments, test-case scoring, proctoring.
 
 ## Repository layout
 
@@ -23,7 +22,7 @@ execution/docker/    sandbox images: python, node, gcc (C/C++), java
 ```text
 Monaco ─► ideActions.runActiveFile ─► services.execution (HTTP adapter)
       ─► POST /api/v1/execution/run            (Vite proxies /api → Express in dev)
-Express: helmet ─► request id ─► authenticate (hook) ─► rate limit + concurrency cap
+Express: helmet ─► request id ─► local-only check ─► sign-in check ─► rate limit + concurrency cap
       ─► zod validation ─► ExecutionService (executionId, audit log)
       ─► executionClient ── X-Internal-Token ──► FastAPI (127.0.0.1 only)
 FastAPI: ExecutionManager ─► LanguageRunner (C/C++/Java/Python/JS strategy)
@@ -67,18 +66,16 @@ active file's language, and hovering it lists every language.
 If it doesn't work, the execution service log names the cause: `sandbox.docker_not_installed`,
 `sandbox.docker_daemon_unreachable` or `sandbox.image_missing`. Users only see a generic message.
 
-### Authentication (Supabase)
+### Sign-in and local use
 
-There is no guest access. The app opens on a full-window login page and the IDE is shown
-only after sign-in (email/password, Google or GitHub).
+Students sign in with an email link (Supabase); the admin pages need no sign-in. Because the API
+returns candidate data, it answers only requests made from the computer it runs on
+(`server/src/middleware/localOnly.ts`). Do not remove that check without protecting the admin API.
 
-- **Frontend** (`.env`): `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY`. The access token is
-  attached to every API call by `src/services/index.ts`.
-- **Server** (`server/.env`): `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY` (required in production).
-  `authenticate` verifies the token; `requireAuth()` guards all `/api/v1/execution/*` routes.
-- Responses: `401 UNAUTHORIZED` (no/invalid/expired token — the IDE returns to the login page),
-  `503 AUTH_UNAVAILABLE` (Supabase unreachable or not configured). `/api/v1/health` stays public.
-- Rate limits are per signed-in user, not per IP address.
+- **Frontend** (`.env`): `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY`.
+- **Server** (`server/.env`): `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`, `AUTH_ALLOWED_PROVIDERS=email`.
+- Editing activity is recorded and sent with each submission, for the admin heatmaps
+  (`src/telemetry/`, stored in `server/data/activity/`). Candidates are told on the sign-in page.
 
 ### Running everything
 
@@ -91,7 +88,7 @@ host. In `unsafe-local` mode, only toolchains on the host PATH work (`python3`, 
 # 1. execution service (FastAPI) — copy .env.example to .env and set EXEC_INTERNAL_TOKEN
 cd execution-service
 python -m venv .venv && .venv/Scripts/pip install -r requirements.txt   # (bin/pip on Linux/macOS)
-.venv/Scripts/python -m uvicorn app.main:app --env-file .env --host 127.0.0.1 --port 8001
+.venv/Scripts/python -m uvicorn app.main:app --env-file .env --host 127.0.0.1 --port 8000
 ```
 
 ```bash
@@ -146,7 +143,7 @@ components ──► actions ──► services (interfaces) ──► adapters
 - **`services/index.ts`** is the composition root. To connect Express, swap the adapters
   there for HTTP ones built on `services/api/httpClient.ts`; `services/contracts.ts`
   holds the DTOs.
-- The browser never calls Python/FastAPI. Express owns auth and persistence and
+- The browser never calls Python/FastAPI. Express owns persistence and
   forwards execution and analysis to FastAPI.
 
 ## Autocomplete is disabled

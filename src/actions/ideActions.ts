@@ -16,6 +16,7 @@ import { useRunStore } from '@/store/runStore'
 import { useTerminalStore } from '@/store/terminalStore'
 import { useUiStore } from '@/store/uiStore'
 import { selectActiveFile, useWorkspaceStore } from '@/store/workspaceStore'
+import { activityFor } from '@/telemetry/trackEditor'
 
 /** 401: no valid session. 403: signed in with an account type the server does not allow. */
 function isSessionRejected(error: unknown): error is ExecutionRequestError {
@@ -103,6 +104,7 @@ export async function submitActiveFile(): Promise<void> {
       language: file.language,
       fileName: file.name,
       source,
+      activity: activityFor(file.id),
     })
     if (result.status === 'accepted' || result.status === 'queued') output.success(result.message)
     else if (result.status === 'unavailable') output.warning(result.message)

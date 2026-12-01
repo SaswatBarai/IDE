@@ -5,6 +5,7 @@ import { describe, expect, it, vi } from 'vitest'
 
 import { createApp } from '../src/app.js'
 import { loadEnv } from '../src/config/env.js'
+import { isLocalRequest } from '../src/middleware/localOnly.js'
 import { createExecutionClient } from '../src/services/execution/executionClient.js'
 
 const logger = pino({ level: 'silent' })
@@ -60,13 +61,13 @@ function fakeSupabase(): SupabaseClient {
     auth: {
       async getUser(token: string) {
         if (token === 'outage') return { data: { user: null }, error: { name: 'AuthRetryableFetchError', status: undefined } }
-        if (token === 'password-user') {
-          return { data: { user: { id: 'pw', email: 'pw@example.com', app_metadata: { provider: 'email', providers: ['email'] } } }, error: null }
+        if (token === 'google-user') {
+          return { data: { user: { id: 'g', email: 'g@example.com', app_metadata: { provider: 'google', providers: ['google'] } } }, error: null }
         }
         const match = /^token-for-(.+)$/.exec(token)
         if (!match) return { data: { user: null }, error: { name: 'AuthApiError', status: 401 } }
         return {
-          data: { user: { id: match[1], email: match[1] + '@gmail.com', app_metadata: { provider: 'google', providers: ['google'] } } },
+          data: { user: { id: match[1], email: match[1] + '@example.com', app_metadata: { provider: 'email', providers: ['email'] } } },
           error: null,
         }
       },
@@ -236,9 +237,9 @@ describe('authentication (no guest access)', () => {
     },
   )
 
-  it('refuses accounts that did not sign in with Google (403)', async () => {
+  it('refuses accounts that did not sign in with an allowed provider (403)', async () => {
     const fetchImpl = vi.fn(async () => json(okResult()))
-    const res = await request(setup(fetchImpl)).post(RUN).set('Authorization', 'Bearer password-user').send(body)
+    const res = await request(setup(fetchImpl)).post(RUN).set('Authorization', 'Bearer google-user').send(body)
     expect(res.status).toBe(403)
     expect(res.body.error.code).toBe('FORBIDDEN')
     expect(fetchImpl).not.toHaveBeenCalled()
@@ -246,7 +247,7 @@ describe('authentication (no guest access)', () => {
 
   it('allows other providers only when configured', async () => {
     const app = setup(async () => json(okResult()), { AUTH_ALLOWED_PROVIDERS: 'google, email' })
-    await request(app).post(RUN).set('Authorization', 'Bearer password-user').send(body).expect(200)
+    await request(app).post(RUN).set('Authorization', 'Bearer google-user').send(body).expect(200)
   })
 
   it('also protects the runtimes endpoint', async () => {
@@ -282,6 +283,30 @@ describe('authentication (no guest access)', () => {
     const app = setup(async () => json(okResult()), { RATE_LIMIT_MAX_RUNS: '1' })
     for (let i = 0; i < 5; i++) await request(app).post(RUN).send(body).expect(401)
     await request(app).post(RUN).set(AUTH).send(body).expect(200)
+  })
+})
+
+describe('local access only', () => {
+  const body = { language: 'python', code: 'print(1)' }
+
+  it('refuses a signed-in request addressed to another host name', async () => {
+    const fetchImpl = vi.fn(async () => json(okResult()))
+    const res = await request(setup(fetchImpl)).post(RUN).set(AUTH).set('Host', 'attacker.example').send(body)
+    expect(res.status).toBe(403)
+    expect(fetchImpl).not.toHaveBeenCalled()
+  })
+
+  it.each(['/api/v1/admin/candidates', '/api/v1/admin/live', '/api/v1/health'])('also guards %s', async (path) => {
+    await request(setup(vi.fn())).get(path).set('Host', '192.168.1.5:4000').expect(403)
+  })
+
+  it('accepts only loopback callers using a local host name', () => {
+    expect(isLocalRequest('127.0.0.1', 'localhost:5173')).toBe(true)
+    expect(isLocalRequest('::1', '[::1]:5173')).toBe(true)
+    expect(isLocalRequest('::ffff:127.0.0.1', '127.0.0.1:4000')).toBe(true)
+    expect(isLocalRequest('192.168.1.20', 'localhost:4000')).toBe(false)
+    expect(isLocalRequest('127.0.0.1', '192.168.1.5:5173')).toBe(false)
+    expect(isLocalRequest(undefined, 'localhost')).toBe(false)
   })
 })
 

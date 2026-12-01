@@ -4,6 +4,7 @@ import {
   FileCode2,
   Flame,
   LayoutDashboard,
+  Radio,
   Moon,
   ShieldCheck,
   Sun,
@@ -33,6 +34,13 @@ const NAV_ITEMS: NavItemDef[] = [
     description: 'Overview of candidates & assessments',
   },
   {
+    id: 'live',
+    path: '/admin/live',
+    label: 'Live Monitor',
+    icon: Radio,
+    description: 'Students working right now',
+  },
+  {
     id: 'candidates',
     path: '/admin/candidates',
     label: 'All Candidates',
@@ -58,7 +66,7 @@ const NAV_ITEMS: NavItemDef[] = [
     path: '/admin/generate-heatmap',
     label: 'Generate Heatmap',
     icon: Flame,
-    description: 'Per-question keystroke heatmap',
+    description: 'Per-submission activity heatmap',
   },
 ]
 
@@ -135,7 +143,7 @@ export function AdminSidebar() {
       {/* Footer */}
       <div className="border-t border-border p-3">
         <div className="flex items-center justify-between text-[11px] text-muted-foreground">
-          <span className="truncate">Admin Session Active</span>
+          <span className="truncate">Theme</span>
           <button
             type="button"
             onClick={toggleTheme}

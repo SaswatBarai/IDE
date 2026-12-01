@@ -15,6 +15,7 @@ export function createHttpSubmissionService(http: HttpClient): SubmissionService
           language: request.language,
           fileName: request.fileName,
           source: request.source,
+          activity: request.activity ?? undefined,
         })
         return response
       } catch (error) {

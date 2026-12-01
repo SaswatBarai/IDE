@@ -51,7 +51,7 @@ export function SessionActivityTimeline({ timeline, sessionDurationMinutes }: Pr
             </span>
           </div>
           <p className="mt-1 text-xs text-muted-foreground">
-            Tracks active coding phases versus pauses, debugging periods, and problem thinking intervals across the {sessionDurationMinutes}-minute session.
+            Active time and events in each window of the {sessionDurationMinutes} minutes the file was open.
           </p>
         </div>
 
@@ -70,7 +70,7 @@ export function SessionActivityTimeline({ timeline, sessionDurationMinutes }: Pr
           <span className="text-muted-foreground/40">·</span>
           <span className="inline-flex items-center gap-1 text-emerald-500 font-semibold text-[11px]">
             <span className="size-2 rounded-full bg-emerald-500" />
-            Low (Thinking)
+            Low
           </span>
         </div>
       </div>
@@ -79,14 +79,14 @@ export function SessionActivityTimeline({ timeline, sessionDurationMinutes }: Pr
       <div className="p-5 border-b border-border bg-muted/10">
         <div className="flex items-center justify-between text-[11px] font-semibold text-muted-foreground mb-2">
           <span>Activity Density Waveform</span>
-          <span>Higher peaks = Intensive typing & rapid iterations</span>
+          <span>Height = share of the window spent active</span>
         </div>
 
-        <div className="grid grid-cols-6 gap-2 h-24 items-end rounded-lg border border-border bg-[#15171c] p-3">
+        <div className="flex gap-2 h-24 items-end overflow-x-auto rounded-lg border border-border bg-[#15171c] p-3">
           {timeline.map((step) => {
             const style = ACTIVITY_STYLES[step.activityLevel]
             return (
-              <div key={step.timeRange} className="group relative flex flex-col items-center h-full justify-end">
+              <div key={step.timeRange} className="group relative flex min-w-14 flex-1 flex-col items-center h-full justify-end">
                 {/* Tooltip on hover */}
                 <div className="pointer-events-none absolute -top-12 z-20 hidden rounded-md bg-black/90 px-2 py-1 text-[10px] text-white whitespace-nowrap shadow-md group-hover:block border border-border">
                   <span className="font-semibold">{step.timeRange}</span>: {step.activityLevel} Activity ({step.activityPercentage}%)
@@ -114,7 +114,7 @@ export function SessionActivityTimeline({ timeline, sessionDurationMinutes }: Pr
       {/* Chronological Step List */}
       <div className="p-5 space-y-3">
         <h5 className="text-xs font-bold uppercase tracking-wider text-muted-foreground">
-          Interval Breakdown & Cognitive Focus
+          Interval Breakdown
         </h5>
 
         <div className="space-y-2.5">
@@ -175,7 +175,7 @@ export function SessionActivityTimeline({ timeline, sessionDurationMinutes }: Pr
                   </div>
                   <div className="text-right">
                     <span className="text-emerald-500 font-semibold block">{step.cursorMoves}</span>
-                    <span className="text-[10px] text-muted-foreground">visits</span>
+                    <span className="text-[10px] text-muted-foreground">cursor moves</span>
                   </div>
                 </div>
               </div>

@@ -1,4 +1,3 @@
-import { useMemo, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import {
   ExternalLink,
@@ -10,7 +9,7 @@ import {
 import { QuestionHeatmapViewer } from '@/components/admin/heatmap/QuestionHeatmapViewer'
 import { Button } from '@/components/ui/button'
 import { LANGUAGES } from '@/config/languages'
-import { generateQuestionHeatmapData } from '@/data/heatmapTelemetry'
+import { formatDateTime } from '@/lib/formatDate'
 import { useAdminStore } from '@/store/adminStore'
 
 export function HeatmapModal() {
@@ -21,29 +20,25 @@ export function HeatmapModal() {
   const generateHeatmapForQuestion = useAdminStore((s) => s.generateHeatmapForQuestion)
   const selectCandidate = useAdminStore((s) => s.selectCandidate)
   const selectQuestion = useAdminStore((s) => s.selectQuestion)
-
-  const [isGenerating, setIsGenerating] = useState(false)
+  const heatmaps = useAdminStore((s) => s.heatmaps)
+  const generatingId = useAdminStore((s) => s.generatingId)
+  const heatmapError = useAdminStore((s) => s.heatmapError)
 
   const candidate = candidates.find((c) => c.id === modal.candidateId)
   const question = candidate?.questions.find((q) => q.id === modal.questionId)
-
-  const heatmapData = useMemo(() => {
-    if (!candidate || !question) return null
-    return generateQuestionHeatmapData(candidate, question)
-  }, [candidate, question])
 
   if (!modal.isOpen || !modal.candidateId || !modal.questionId) return null
   if (!candidate || !question) return null
 
   const langDef = Object.values(LANGUAGES).find((l) => l.id === question.language)
   const langLabel = langDef?.label ?? question.language.toUpperCase()
-  const isGenerated = !!question.heatmapGenerated
+  const heatmapData = heatmaps[question.id]
+  const isGenerating = generatingId === question.id
+  const isGenerated = !!heatmapData
+  const error = heatmapError?.questionId === question.id ? heatmapError.message : null
 
-  async function handleGenerate() {
-    if (!candidate || !question) return
-    setIsGenerating(true)
-    await generateHeatmapForQuestion(candidate.id, question.id)
-    setIsGenerating(false)
+  function handleGenerate() {
+    if (candidate && question) void generateHeatmapForQuestion(candidate.id, question.id)
   }
 
   function handleOpenFullPage() {
@@ -66,13 +61,10 @@ export function HeatmapModal() {
             <div>
               <div className="flex items-center gap-2">
                 <h3 className="text-sm font-bold text-foreground">
-                  Question Heatmap: {question.title}
+                  Heatmap: {question.title}
                 </h3>
                 <span className="rounded bg-secondary px-1.5 py-0.2 font-mono text-[10.5px] font-semibold text-secondary-foreground uppercase">
                   {langLabel}
-                </span>
-                <span className="rounded-full bg-amber-500/10 border border-amber-500/20 px-2 py-0.2 text-[10px] font-semibold text-amber-500">
-                  Individual Question
                 </span>
               </div>
             </div>
@@ -109,12 +101,13 @@ export function HeatmapModal() {
                 <div>
                   <h4 className="text-sm font-bold text-foreground">{question.title}</h4>
                   <p className="text-xs text-muted-foreground mt-0.5">
-                    Candidate: <strong>{candidate.name}</strong> ({candidate.id}) · Status: <strong>{question.status}</strong> · Duration: <strong>{question.timeSpent ?? '30 mins'}</strong>
+                    Candidate: <strong>{candidate.name}</strong> · Submitted: <strong>{formatDateTime(question.submittedAt)}</strong>
                   </p>
                 </div>
                 <Button
                   variant="default"
                   onClick={handleGenerate}
+                  disabled={!question.hasActivity}
                   className="gap-2 bg-amber-600 hover:bg-amber-700 text-white font-semibold text-xs px-4 h-8 shrink-0"
                 >
                   <Flame className="size-3.5" />
@@ -125,23 +118,28 @@ export function HeatmapModal() {
               {/* Notice */}
               <div className="rounded-lg border border-dashed border-border p-6 text-center space-y-2">
                 <Flame className="size-8 text-amber-500 mx-auto" />
-                <h5 className="text-xs font-bold text-foreground">Heatmap Ready to Generate</h5>
+                <h5 className="text-xs font-bold text-foreground">{question.hasActivity ? 'Heatmap Ready to Generate' : 'No activity recorded'}</h5>
                 <p className="text-xs text-muted-foreground max-w-md mx-auto">
-                  Click generate to view line-wise coding activity (Green/Yellow/Red), the 2D cursor movement grid across 5-minute intervals, and the session cadence timeline.
+                  {question.hasActivity
+                    ? 'Click generate to view line-wise coding activity, the cursor time matrix and the session timeline.'
+                    : 'This submission was made without activity recording, so it has no heatmap.'}
                 </p>
               </div>
             </div>
+          )}
+
+          {error && (
+            <p role="alert" className="text-xs text-destructive">
+              {error}
+            </p>
           )}
 
           {isGenerating && (
             <div className="py-12 text-center space-y-3">
               <Loader2 className="size-8 animate-spin text-amber-500 mx-auto" />
               <h4 className="text-sm font-bold text-foreground">
-                Analyzing Telemetry for "{question.title}"…
+                Loading recorded activity…
               </h4>
-              <p className="text-xs text-muted-foreground">
-                Processing candidate keystroke stream, pauses, and cursor locations.
-              </p>
             </div>
           )}
 
@@ -158,7 +156,7 @@ export function HeatmapModal() {
         {/* Modal Footer */}
         <div className="border-t border-border bg-muted/20 p-3 px-5 flex items-center justify-between">
           <span className="text-[11px] text-muted-foreground italic">
-            Illustrative layout · Visualizing telemetry per individual question answer
+            Built from activity recorded in the candidate's editor
           </span>
           <Button variant="secondary" size="sm" onClick={closeModal} className="h-7 text-xs px-3">
             Close

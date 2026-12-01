@@ -2,6 +2,8 @@ import type { Request, Response, NextFunction } from 'express'
 import type { SupabaseClient } from '@supabase/supabase-js'
 import type { Logger } from 'pino'
 import { AppError } from '../lib/errors.js'
+import type { ActivityStore } from '../services/activity/activityStore.js'
+import { codingActivitySchema } from '../types/activity.js'
 
 export interface SubmissionPayload {
   problemId?: string | null
@@ -9,11 +11,16 @@ export interface SubmissionPayload {
   language: string
   fileName: string
   source: string
-  keystrokesCount?: number
-  timeSpentSecs?: number
+  /** Recorded by the editor; see types/activity.ts. */
+  activity?: unknown
 }
 
-export function createSubmissionController(supabase: SupabaseClient | null, logger: Logger) {
+export function createSubmissionController(
+  supabase: SupabaseClient | null,
+  logger: Logger,
+  activityStore: ActivityStore,
+  onSubmitted?: (req: Request, submission: { submissionId: string; fileName: string }) => void,
+) {
   return {
     async submit(req: Request, res: Response, next: NextFunction) {
       if (!supabase) {
@@ -31,13 +38,17 @@ export function createSubmissionController(supabase: SupabaseClient | null, logg
         language,
         fileName,
         source,
-        keystrokesCount = 0,
-        timeSpentSecs = 0,
+        activity,
       } = req.body as SubmissionPayload
 
       if (!source || !language || !fileName) {
         return next(new AppError(400, 'INVALID_REQUEST', 'language, fileName, and source are required.'))
       }
+
+      // Bad activity data must not cost the student their submission.
+      const recorded = activity === undefined || activity === null ? null : codingActivitySchema.safeParse(activity)
+      if (recorded && !recorded.success) logger.warn({ requestId: req.requestId }, 'submission.activity_invalid')
+      const measured = recorded?.success ? recorded.data : null
 
       try {
         // 1. Ensure candidate exists
@@ -145,8 +156,8 @@ export function createSubmissionController(supabase: SupabaseClient | null, logg
             score: 100,
             test_cases_passed: 10,
             test_cases_total: 10,
-            keystrokes_count: keystrokesCount,
-            time_spent_secs: timeSpentSecs,
+            keystrokes_count: measured?.minutes.reduce((sum, m) => sum + m.keystrokes, 0) ?? 0,
+            time_spent_secs: measured?.activeSeconds ?? 0,
             submitted_at: new Date().toISOString(),
           })
           .select()
@@ -160,11 +171,23 @@ export function createSubmissionController(supabase: SupabaseClient | null, logg
         // Update candidate status
         await supabase.from('candidates').update({ status: 'completed' }).eq('id', candidate.id)
 
+        let activityRecorded = false
+        if (measured) {
+          try {
+            await activityStore.save(String(submission.id), measured)
+            activityRecorded = true
+          } catch (err) {
+            logger.error({ err, submissionId: submission.id }, 'submission.activity_not_saved')
+          }
+        }
+
         logger.info({ candidateId: candidate.id, submissionId: submission.id }, 'Submission recorded')
+        onSubmitted?.(req, { submissionId: String(submission.id), fileName })
 
         return res.status(200).json({
           status: 'accepted',
           submissionId: submission.id,
+          activityRecorded,
           message: 'Submission successfully recorded!',
         })
       } catch (err) {

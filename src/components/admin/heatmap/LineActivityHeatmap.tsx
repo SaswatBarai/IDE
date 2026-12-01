@@ -38,7 +38,7 @@ export function LineActivityHeatmap({ lines, language }: Props) {
             </span>
           </div>
           <p className="mt-1 text-xs text-muted-foreground">
-            Visual heat mapping based on dwell time, edit passes, and cursor visits per code line.
+            Time spent, edits and cursor visits per line, compared with the busiest line.
           </p>
         </div>
 

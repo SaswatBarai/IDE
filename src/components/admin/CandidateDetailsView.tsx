@@ -13,20 +13,13 @@ import {
 import { Button } from '@/components/ui/button'
 import { LANGUAGES } from '@/config/languages'
 import { cn } from '@/lib/utils'
+import { formatDateTime } from '@/lib/formatDate'
 import { useAdminStore } from '@/store/adminStore'
-import type { CandidateStatus, QuestionSubmissionStatus } from '@/types/admin'
+import type { CandidateStatus } from '@/types/admin'
 
 const STATUS_BADGES: Record<CandidateStatus, { bg: string; text: string; dot: string }> = {
   Completed: { bg: 'bg-emerald-500/10 border-emerald-500/20', text: 'text-emerald-500', dot: 'bg-emerald-500' },
-  'Needs Review': { bg: 'bg-amber-500/10 border-amber-500/20', text: 'text-amber-500', dot: 'bg-amber-500' },
   'In Progress': { bg: 'bg-blue-500/10 border-blue-500/20', text: 'text-blue-500', dot: 'bg-blue-500' },
-  Reviewed: { bg: 'bg-purple-500/10 border-purple-500/20', text: 'text-purple-500', dot: 'bg-purple-500' },
-}
-
-const QUESTION_STATUS_STYLES: Record<QuestionSubmissionStatus, { bg: string; text: string }> = {
-  Submitted: { bg: 'bg-emerald-500/10 text-emerald-500 border-emerald-500/20', text: 'text-emerald-500' },
-  'In Progress': { bg: 'bg-blue-500/10 text-blue-500 border-blue-500/20', text: 'text-blue-500' },
-  'Not attempted': { bg: 'bg-muted text-muted-foreground border-border', text: 'text-muted-foreground' },
 }
 
 export function CandidateDetailsView() {
@@ -34,9 +27,9 @@ export function CandidateDetailsView() {
   const navigate = useNavigate()
   const candidate = useAdminStore((s) => s.getSelectedCandidate())
   const selectCandidate = useAdminStore((s) => s.selectCandidate)
-  const viewCodingAnswer = useAdminStore((s) => s.viewCodingAnswer)
   const openCodeModal = useAdminStore((s) => s.openCodeModal)
   const openHeatmapModal = useAdminStore((s) => s.openHeatmapModal)
+  const heatmaps = useAdminStore((s) => s.heatmaps)
 
   useEffect(() => {
     if (id) {
@@ -109,30 +102,13 @@ export function CandidateDetailsView() {
             </div>
           </div>
 
-          <div className="flex items-center gap-3 rounded-lg border border-border/80 bg-muted/30 p-2.5 px-4 text-xs">
-            <div>
-              <span className="text-[10px] uppercase font-semibold text-muted-foreground tracking-wider block">
-                Overall Score
-              </span>
-              <span className="text-lg font-bold text-foreground">{candidate.score}%</span>
-            </div>
-            <div className="h-7 w-px bg-border" />
-            <div>
-              <span className="text-[10px] uppercase font-semibold text-muted-foreground tracking-wider block">
-                Completion
-              </span>
-              <span className="text-sm font-semibold text-foreground">
-                {candidate.questionsAttempted} of {candidate.totalQuestions} Questions
-              </span>
-            </div>
-          </div>
         </div>
 
         {/* Candidate Information Details Grid */}
         <div className="mt-5 grid grid-cols-1 gap-3 border-t border-border pt-4 text-xs sm:grid-cols-3">
           <div>
-            <span className="text-[11px] text-muted-foreground font-medium block">Assessment Assigned</span>
-            <span className="mt-0.5 font-semibold text-foreground block">{candidate.assessmentName}</span>
+            <span className="text-[11px] text-muted-foreground font-medium block">Assessment</span>
+            <span className="mt-0.5 font-semibold text-foreground block">{candidate.assessmentName ?? '—'}</span>
           </div>
 
           <div>
@@ -141,7 +117,7 @@ export function CandidateDetailsView() {
               <span>Assessment Duration</span>
             </span>
             <span className="mt-0.5 font-semibold text-foreground font-mono block">
-              {candidate.assessmentDuration}
+              {candidate.assessmentDuration ?? '—'}
             </span>
           </div>
 
@@ -150,45 +126,44 @@ export function CandidateDetailsView() {
               <Calendar className="size-3 text-muted-foreground" />
               <span>Submission Time</span>
             </span>
-            <span className="mt-0.5 font-semibold text-foreground block">{candidate.submissionTime}</span>
+            <span className="mt-0.5 font-semibold text-foreground block">{formatDateTime(candidate.submissionTime)}</span>
           </div>
         </div>
       </div>
 
-      {/* Question-wise Answers Section */}
+      {/* Submissions */}
       <div className="rounded-xl border border-border bg-card shadow-sm overflow-hidden">
         <div className="border-b border-border p-4">
           <div className="flex flex-col gap-1 sm:flex-row sm:items-center sm:justify-between">
             <div>
-              <h3 className="text-sm font-bold text-foreground">Question-wise Answers</h3>
-              <p className="text-[11px] text-muted-foreground">
-                Inspect code submissions and generate keystroke heatmaps for each individual question.
-              </p>
+              <h3 className="text-sm font-bold text-foreground">Submissions</h3>
+              <p className="text-[11px] text-muted-foreground">Inspect each submitted solution. Submissions are not graded.</p>
             </div>
-            <div className="text-[11px] text-muted-foreground">
-              {candidate.questionsAttempted} / {candidate.totalQuestions} Questions Attempted
-            </div>
+            <div className="text-[11px] text-muted-foreground">{candidate.questions.length} submitted</div>
           </div>
         </div>
 
-        {/* Question-wise Answers Table */}
         <div className="overflow-x-auto">
           <table className="w-full text-left text-xs">
             <thead className="border-b border-border bg-muted/40 font-semibold text-muted-foreground">
               <tr>
-                <th className="px-4 py-3">Question</th>
+                <th className="px-4 py-3">Submission</th>
                 <th className="px-4 py-3">Language</th>
-                <th className="px-4 py-3">Status</th>
-                <th className="px-4 py-3">Test Cases / Score</th>
+                <th className="px-4 py-3">Submitted</th>
                 <th className="px-4 py-3 text-right">Action</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-border">
+              {candidate.questions.length === 0 && (
+                <tr>
+                  <td colSpan={4} className="px-4 py-8 text-center text-muted-foreground">
+                    No submissions yet.
+                  </td>
+                </tr>
+              )}
               {candidate.questions.map((q) => {
-                const statusStyle = QUESTION_STATUS_STYLES[q.status]
                 const langDef = Object.values(LANGUAGES).find((l) => l.id === q.language)
                 const langLabel = langDef?.label ?? q.language.toUpperCase()
-                const isSubmitted = q.status === 'Submitted'
 
                 return (
                   <tr key={q.id} className="transition-colors hover:bg-muted/30">
@@ -205,59 +180,29 @@ export function CandidateDetailsView() {
                       </span>
                     </td>
 
-                    <td className="px-4 py-3">
-                      <span
-                        className={cn(
-                          'inline-flex items-center rounded-md border px-2 py-0.5 text-[11px] font-medium',
-                          statusStyle.bg,
-                        )}
-                      >
-                        {q.status}
-                      </span>
-                    </td>
-
-                    <td className="px-4 py-3 text-muted-foreground font-mono text-[11px]">
-                      {q.score ?? '—'}
-                    </td>
+                    <td className="px-4 py-3 text-muted-foreground">{formatDateTime(q.submittedAt)}</td>
 
                     <td className="px-4 py-3 text-right">
-                      <div className="flex items-center justify-end gap-2">
-                        {/* Heatmap Option per individual question (Design Decision) */}
-                        {isSubmitted && (
-                          <Button
-                            variant="outline"
-                            size="sm"
-                            onClick={() => openHeatmapModal(candidate.id, q.id)}
-                            className={cn(
-                              'h-7 gap-1 text-[11px] border-border',
-                              q.heatmapGenerated
-                                ? 'bg-amber-500/10 text-amber-500 border-amber-500/30 hover:bg-amber-500/20 font-semibold'
-                                : 'hover:bg-accent text-muted-foreground hover:text-foreground',
-                            )}
-                            title="View/Generate Heatmap for this question"
-                          >
-                            <Flame className="size-3 text-amber-500" />
-                            <span>{q.heatmapGenerated ? 'Show Heatmap' : 'Generate Heatmap'}</span>
-                          </Button>
-                        )}
-
-                        {/* View Code Action */}
-                        <Button
-                          variant={isSubmitted ? 'default' : 'secondary'}
-                          size="sm"
-                          onClick={() => {
-                            if (isSubmitted) {
-                              openCodeModal(candidate.id, q.id)
-                            } else {
-                              viewCodingAnswer(candidate.id, q.id)
-                            }
-                          }}
-                          className="h-7 gap-1 px-2.5 text-xs"
-                        >
-                          <Eye className="size-3" />
-                          <span>{isSubmitted ? 'View Code' : 'View'}</span>
-                        </Button>
-                      </div>
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        disabled={!q.hasActivity}
+                        onClick={() => openHeatmapModal(candidate.id, q.id)}
+                        title={q.hasActivity ? 'Generate or view the heatmap' : 'No activity was recorded for this submission'}
+                        className="mr-2 h-7 gap-1 border-amber-500/30 text-[11px] text-amber-500 hover:bg-amber-500/10"
+                      >
+                        <Flame className="size-3" />
+                        <span>{!q.hasActivity ? 'No activity recorded' : heatmaps[q.id] ? 'Show Heatmap' : 'Generate Heatmap'}</span>
+                      </Button>
+                      <Button
+                        variant="default"
+                        size="sm"
+                        onClick={() => openCodeModal(candidate.id, q.id)}
+                        className="h-7 gap-1 px-2.5 text-xs"
+                      >
+                        <Eye className="size-3" />
+                        <span>View Code</span>
+                      </Button>
                     </td>
                   </tr>
                 )

@@ -101,6 +101,37 @@ export interface SubmissionRequest {
   language: LanguageId
   fileName: string
   source: string
+  /** How the file was written, recorded by the editor. */
+  activity?: CodingActivity | null
+}
+
+/** Mirrors the server's schema in `server/src/types/activity.ts`. */
+export interface CodingActivity {
+  version: 1
+  startedAt: string
+  /** Seconds the file was open and the page visible. */
+  durationSeconds: number
+  /** Of those, seconds within a minute of the last interaction. */
+  activeSeconds: number
+  /** Times the student left the page while the file was open. */
+  timesAway: number
+  lines: {
+    line: number
+    seconds: number
+    edits: number
+    visits: number
+    /** When the cursor was on the line: seconds per 10-second slot. */
+    slots?: { slot: number; seconds: number }[]
+  }[]
+  minutes: {
+    minute: number
+    activeSeconds: number
+    keystrokes: number
+    edits: number
+    cursorMoves: number
+    pastes: number
+    lines: { line: number; visits: number; edits: number }[]
+  }[]
 }
 
 export type SubmissionStatus = 'queued' | 'accepted' | 'rejected' | 'unavailable'

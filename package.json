@@ -5,6 +5,7 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
+    "start:all": "powershell -ExecutionPolicy Bypass -File ./start-dev.ps1",
     "dev:admin": "vite admin --port 5174",
     "build": "tsc -b && vite build",
     "build:admin": "vite build admin",

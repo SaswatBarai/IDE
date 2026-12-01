@@ -6,16 +6,22 @@ import { AdminSidebar } from '@/components/admin/AdminSidebar'
 import { CodeViewerModal } from '@/components/admin/CodeViewerModal'
 import { HeatmapModal } from '@/components/admin/HeatmapModal'
 import { useAdminStore } from '@/store/adminStore'
+import { connectLive } from '@/store/liveStore'
 
 export function AdminPanel() {
   const fetchCandidates = useAdminStore((s) => s.fetchCandidates)
 
+  const error = useAdminStore((s) => s.error)
+
   useEffect(() => {
     void fetchCandidates()
+    // New submissions refresh the stored data as soon as they happen.
+    return connectLive(() => void fetchCandidates())
   }, [fetchCandidates])
+
   return (
     <div className="flex h-full w-full overflow-hidden bg-background font-sans text-foreground">
-      {/* 5-Item Navigation Sidebar */}
+      {/* Navigation Sidebar */}
       <AdminSidebar />
 
       {/* Main Admin Content Container */}
@@ -25,6 +31,11 @@ export function AdminPanel() {
 
         {/* Dynamic Route View rendered by Router Outlet */}
         <main className="flex-1 overflow-y-auto bg-surface/40">
+          {error && (
+            <p role="alert" className="border-b border-border px-5 py-2 text-xs text-destructive">
+              Could not load candidates: {error}
+            </p>
+          )}
           <Outlet />
         </main>
       </div>

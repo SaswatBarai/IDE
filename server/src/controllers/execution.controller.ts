@@ -2,9 +2,13 @@ import type { NextFunction, Request, Response } from 'express'
 
 import { AppError } from '../lib/errors.js'
 import type { ExecutionService } from '../services/execution/executionService.js'
-import { createExecutionRequestSchema } from '../types/execution.js'
+import { createExecutionRequestSchema, type ExecutionResult } from '../types/execution.js'
 
-export function createExecutionController(service: ExecutionService, limits: { maxCodeBytes: number; maxStdinBytes: number }) {
+export function createExecutionController(
+  service: ExecutionService,
+  limits: { maxCodeBytes: number; maxStdinBytes: number },
+  onRun?: (req: Request, result: ExecutionResult) => void,
+) {
   const schema = createExecutionRequestSchema(limits)
 
   return {
@@ -28,6 +32,7 @@ export function createExecutionController(service: ExecutionService, limits: { m
         }
 
         const result = await service.run(parsed.data, { requestId: req.requestId, clientKey: req.clientKey })
+        onRun?.(req, result)
         res.status(200).json(result)
       } catch (error) {
         next(error)

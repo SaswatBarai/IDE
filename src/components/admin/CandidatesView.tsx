@@ -14,9 +14,7 @@ import type { CandidateStatus } from '@/types/admin'
 
 const STATUS_BADGES: Record<CandidateStatus, { bg: string; text: string; dot: string }> = {
   Completed: { bg: 'bg-emerald-500/10 border-emerald-500/20', text: 'text-emerald-500', dot: 'bg-emerald-500' },
-  'Needs Review': { bg: 'bg-amber-500/10 border-amber-500/20', text: 'text-amber-500', dot: 'bg-amber-500' },
   'In Progress': { bg: 'bg-blue-500/10 border-blue-500/20', text: 'text-blue-500', dot: 'bg-blue-500' },
-  Reviewed: { bg: 'bg-purple-500/10 border-purple-500/20', text: 'text-purple-500', dot: 'bg-purple-500' },
 }
 
 export function CandidatesView() {
@@ -33,7 +31,7 @@ export function CandidatesView() {
 
   // Unique assessment names for filter
   const assessmentOptions = useMemo(() => {
-    return Array.from(new Set(candidates.map((c) => c.assessmentName)))
+    return Array.from(new Set(candidates.flatMap((c) => c.assessmentName ?? [])))
   }, [candidates])
 
   // Filtered candidate list
@@ -43,7 +41,7 @@ export function CandidatesView() {
         c.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
         c.email.toLowerCase().includes(searchQuery.toLowerCase()) ||
         c.id.toLowerCase().includes(searchQuery.toLowerCase()) ||
-        c.assessmentName.toLowerCase().includes(searchQuery.toLowerCase())
+        (c.assessmentName ?? '').toLowerCase().includes(searchQuery.toLowerCase())
 
       const matchesStatus = statusFilter === 'all' || c.status === statusFilter
       const matchesAssessment = assessmentFilter === 'all' || c.assessmentName === assessmentFilter
@@ -59,7 +57,7 @@ export function CandidatesView() {
         <div>
           <h2 className="text-xl font-bold tracking-tight text-foreground">All Candidates</h2>
           <p className="text-xs text-muted-foreground">
-            Complete list of candidate records, assessments assigned, and coding progress.
+            Complete list of candidate records and their submissions.
           </p>
         </div>
         <div className="text-xs font-semibold text-muted-foreground">
@@ -104,9 +102,7 @@ export function CandidatesView() {
           >
             <option value="all">All Statuses</option>
             <option value="Completed">Completed</option>
-            <option value="Needs Review">Needs Review</option>
             <option value="In Progress">In Progress</option>
-            <option value="Reviewed">Reviewed</option>
           </select>
         </div>
       </div>
@@ -120,8 +116,7 @@ export function CandidatesView() {
                 <th className="px-4 py-3">Candidate Name</th>
                 <th className="px-4 py-3">Email or Candidate ID</th>
                 <th className="px-4 py-3">Assessment Name</th>
-                <th className="px-4 py-3">Questions Attempted</th>
-                <th className="px-4 py-3">Coding Answers</th>
+                <th className="px-4 py-3">Submissions</th>
                 <th className="px-4 py-3">Submission Status</th>
                 <th className="px-4 py-3 text-right">Actions</th>
               </tr>
@@ -129,15 +124,14 @@ export function CandidatesView() {
             <tbody className="divide-y divide-border">
               {filteredCandidates.length === 0 ? (
                 <tr>
-                  <td colSpan={7} className="px-4 py-8 text-center text-xs text-muted-foreground">
+                  <td colSpan={6} className="px-4 py-8 text-center text-xs text-muted-foreground">
                     No candidates found matching the selected search or filters.
                   </td>
                 </tr>
               ) : (
                 filteredCandidates.map((candidate) => {
                   const badge = STATUS_BADGES[candidate.status]
-                  const submittedCount = candidate.questions.filter((q) => q.status === 'Submitted').length
-                  const hasHeatmapOption = candidate.questions.some((q) => q.status === 'Submitted')
+                  const recorded = candidate.questions.find((q) => q.hasActivity)
 
                   return (
                     <tr key={candidate.id} className="transition-colors hover:bg-muted/30">
@@ -152,10 +146,7 @@ export function CandidatesView() {
                               .join('')
                               .toUpperCase() || 'S'}
                           </div>
-                          <div>
-                            <div className="font-semibold text-foreground">{candidate.name}</div>
-                            <div className="text-[10px] text-muted-foreground">Score: {candidate.score}%</div>
-                          </div>
+                          <div className="font-semibold text-foreground">{candidate.name}</div>
                         </div>
                       </td>
                       <td className="px-4 py-3 text-muted-foreground font-mono text-[11.5px]">
@@ -167,17 +158,12 @@ export function CandidatesView() {
                         </div>
                       </td>
                       <td className="px-4 py-3 text-foreground/90 font-medium">
-                        {candidate.assessmentName}
-                      </td>
-                      <td className="px-4 py-3">
-                        <span className="inline-flex items-center rounded-md bg-secondary px-2 py-0.5 text-[11px] font-medium text-secondary-foreground font-mono">
-                          {candidate.questionsAttempted} / {candidate.totalQuestions}
-                        </span>
+                        {candidate.assessmentName ?? '—'}
                       </td>
                       <td className="px-4 py-3">
                         <div className="flex items-center gap-1.5 text-muted-foreground">
                           <FileCode2 className="size-3.5 text-primary" />
-                          <span>{submittedCount} submitted</span>
+                          <span>{candidate.questions.length} submitted</span>
                         </div>
                       </td>
                       <td className="px-4 py-3">
@@ -194,17 +180,15 @@ export function CandidatesView() {
                       </td>
                       <td className="px-4 py-3 text-right">
                         <div className="flex items-center justify-end gap-1.5">
-                          {hasHeatmapOption && (
+                          {recorded && (
                             <Button
                               variant="ghost"
                               size="sm"
-                              title="View/Generate Heatmap for candidate answers"
+                              title="Generate or view the heatmap"
+                              aria-label={`Heatmap for ${candidate.name}`}
                               onClick={() => {
-                                const firstSubmitted = candidate.questions.find((q) => q.status === 'Submitted')
-                                if (firstSubmitted) {
-                                  openHeatmapForQuestion(candidate.id, firstSubmitted.id)
-                                  navigate('/admin/generate-heatmap')
-                                }
+                                openHeatmapForQuestion(candidate.id, recorded.id)
+                                navigate('/admin/generate-heatmap')
                               }}
                               className="h-7 size-7 p-0 text-amber-500 hover:bg-amber-500/10 hover:text-amber-600"
                             >

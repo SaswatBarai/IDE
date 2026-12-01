@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react'
-import { CircleAlert, CircleX, CloudOff, Loader2, ShieldAlert, ShieldCheck, WrapText } from 'lucide-react'
+import { CircleAlert, CircleX, CloudOff, Eye, Loader2, ShieldAlert, ShieldCheck, WrapText } from 'lucide-react'
 
 import { refreshExecutionStatus } from '@/actions/ideActions'
 import { LANGUAGES, LANGUAGE_ORDER } from '@/config/languages'
@@ -18,6 +18,10 @@ export function StatusBar() {
         <ExecutionBackend />
         <RunIndicator />
         <ProblemCounts />
+        <StatusItem title="While you are signed in, evaluators can see your open file, your code, run results and submissions as they happen. Your typing, cursor movement, pastes and time on each line are recorded and sent to them when you submit.">
+          <Eye className="size-3" />
+          Visible to evaluator
+        </StatusItem>
       </div>
       <div className="flex items-stretch">
         <CursorPosition />

@@ -17,6 +17,7 @@ export function createLogger(level: string, pretty: boolean): Logger {
         'headers.authorization',
         'headers.cookie',
         'headers["x-internal-token"]',
+        'headers["x-api-key"]',
         '*.code',
         '*.stdin',
       ],

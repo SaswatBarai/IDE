@@ -1,7 +1,8 @@
 import { create } from 'zustand'
 
-import { INITIAL_CANDIDATES } from '@/data/mockAdminData'
-import type { AdminNavTab, Candidate, QuestionAnswer } from '@/types/admin'
+import { buildHeatmap } from '@/data/heatmapTelemetry'
+import { services } from '@/services'
+import type { AdminNavTab, Candidate, QuestionAnswer, QuestionHeatmapData } from '@/types/admin'
 
 interface AdminState {
   currentTab: AdminNavTab
@@ -24,8 +25,12 @@ interface AdminState {
     isOpen: boolean
     candidateId: string | null
     questionId: string | null
-    isGenerating: boolean
   }
+  /** Generated heatmaps by submission id. */
+  heatmaps: Record<string, QuestionHeatmapData>
+  /** Submission whose heatmap is being generated. */
+  generatingId: string | null
+  heatmapError: { questionId: string; message: string } | null
 
   // Actions
   fetchCandidates: () => Promise<void>
@@ -37,14 +42,14 @@ interface AdminState {
   viewCodingAnswer: (candidateId: string, questionId: string) => void
   openHeatmapForQuestion: (candidateId: string, questionId: string) => void
   generateHeatmapForQuestion: (candidateId: string, questionId: string) => Promise<void>
+  openHeatmapModal: (candidateId: string, questionId: string) => void
+  closeHeatmapModal: () => void
   setSearchQuery: (query: string) => void
   setStatusFilter: (filter: string) => void
   setAssessmentFilter: (filter: string) => void
 
   openCodeModal: (candidateId: string, questionId: string) => void
   closeCodeModal: () => void
-  openHeatmapModal: (candidateId: string, questionId: string) => void
-  closeHeatmapModal: () => void
 
   // Selectors / Helpers
   getSelectedCandidate: () => Candidate | undefined
@@ -53,11 +58,11 @@ interface AdminState {
 
 export const useAdminStore = create<AdminState>()((set, get) => ({
   currentTab: 'dashboard',
-  candidates: INITIAL_CANDIDATES,
+  candidates: [],
   isLoading: false,
   error: null,
-  selectedCandidateId: INITIAL_CANDIDATES[0].id,
-  selectedQuestionId: INITIAL_CANDIDATES[0].questions[0].id,
+  selectedCandidateId: '',
+  selectedQuestionId: '',
   searchQuery: '',
   statusFilter: 'all',
   assessmentFilter: 'all',
@@ -65,31 +70,19 @@ export const useAdminStore = create<AdminState>()((set, get) => ({
   fetchCandidates: async () => {
     set({ isLoading: true, error: null })
     try {
-      const res = await fetch('/api/v1/admin/candidates')
-      if (!res.ok) {
-        throw new Error(`Failed to load: ${res.statusText}`)
-      }
-      const data = await res.json()
-      if (Array.isArray(data.candidates) && data.candidates.length > 0) {
-        const firstCand = data.candidates[0]
-        const firstQ = firstCand.questions?.[0]?.id ?? ''
-        set({
-          candidates: data.candidates,
-          selectedCandidateId: firstCand.id,
-          selectedQuestionId: firstQ,
+      const candidates = await services.admin.listCandidates()
+      set((s) => {
+        // Live refreshes must not move the admin away from what they are looking at.
+        const candidate = candidates.find((c) => c.id === s.selectedCandidateId) ?? candidates[0]
+        const question = candidate?.questions.find((q) => q.id === s.selectedQuestionId) ?? candidate?.questions[0]
+        return {
+          candidates,
+          selectedCandidateId: candidate?.id ?? '',
+          selectedQuestionId: question?.id ?? '',
           isLoading: false,
-        })
-      } else {
-        // If database has 0 candidates, show empty array
-        set({
-          candidates: [],
-          selectedCandidateId: '',
-          selectedQuestionId: '',
-          isLoading: false,
-        })
-      }
+        }
+      })
     } catch (err) {
-      // If error or offline, fallback safely
       set({
         error: err instanceof Error ? err.message : 'Error fetching candidates',
         isLoading: false,
@@ -99,12 +92,7 @@ export const useAdminStore = create<AdminState>()((set, get) => ({
 
   createCandidate: async (name: string, email: string) => {
     try {
-      const res = await fetch('/api/v1/admin/candidates', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ name, email }),
-      })
-      if (!res.ok) return false
+      await services.admin.createCandidate(name, email)
       await get().fetchCandidates()
       return true
     } catch {
@@ -117,12 +105,31 @@ export const useAdminStore = create<AdminState>()((set, get) => ({
     candidateId: null,
     questionId: null,
   },
-  heatmapModal: {
-    isOpen: false,
-    candidateId: null,
-    questionId: null,
-    isGenerating: false,
+
+  heatmapModal: { isOpen: false, candidateId: null, questionId: null },
+  heatmaps: {},
+  generatingId: null,
+  heatmapError: null,
+
+  openHeatmapForQuestion: (candidateId, questionId) =>
+    set({ selectedCandidateId: candidateId, selectedQuestionId: questionId, currentTab: 'generate-heatmap' }),
+
+  generateHeatmapForQuestion: async (candidateId, questionId) => {
+    const candidate = get().candidates.find((c) => c.id === candidateId)
+    const question = candidate?.questions.find((q) => q.id === questionId)
+    if (!candidate || !question || get().generatingId) return
+    set({ generatingId: questionId, heatmapError: null })
+    try {
+      const heatmap = buildHeatmap(candidate, question, await services.admin.getActivity(questionId))
+      set((s) => ({ heatmaps: { ...s.heatmaps, [questionId]: heatmap }, generatingId: null }))
+    } catch (err) {
+      const message = err instanceof Error ? err.message : 'Could not generate the heatmap.'
+      set({ generatingId: null, heatmapError: { questionId, message } })
+    }
   },
+
+  openHeatmapModal: (candidateId, questionId) => set({ heatmapModal: { isOpen: true, candidateId, questionId } }),
+  closeHeatmapModal: () => set({ heatmapModal: { isOpen: false, candidateId: null, questionId: null } }),
 
   setTab: (currentTab) => set({ currentTab }),
 
@@ -152,45 +159,6 @@ export const useAdminStore = create<AdminState>()((set, get) => ({
     })
   },
 
-  openHeatmapForQuestion: (candidateId, questionId) => {
-    set({
-      selectedCandidateId: candidateId,
-      selectedQuestionId: questionId,
-      currentTab: 'generate-heatmap',
-    })
-  },
-
-  generateHeatmapForQuestion: async (candidateId, questionId) => {
-    // Set generating state
-    set((s) => ({
-      heatmapModal: { ...s.heatmapModal, isGenerating: true },
-    }))
-
-    // Simulate analysis processing (1.2 seconds)
-    await new Promise((res) => setTimeout(res, 1200))
-
-    set((state) => {
-      const updated = state.candidates.map((c) => {
-        if (c.id !== candidateId) return c
-        return {
-          ...c,
-          questions: c.questions.map((q) => {
-            if (q.id !== questionId) return q
-            return {
-              ...q,
-              heatmapGenerated: true,
-              heatmapRequestedAt: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
-            }
-          }),
-        }
-      })
-      return {
-        candidates: updated,
-        heatmapModal: { ...state.heatmapModal, isGenerating: false },
-      }
-    })
-  },
-
   setSearchQuery: (searchQuery) => set({ searchQuery }),
   setStatusFilter: (statusFilter) => set({ statusFilter }),
   setAssessmentFilter: (assessmentFilter) => set({ assessmentFilter }),
@@ -210,26 +178,6 @@ export const useAdminStore = create<AdminState>()((set, get) => ({
         isOpen: false,
         candidateId: null,
         questionId: null,
-      },
-    }),
-
-  openHeatmapModal: (candidateId, questionId) =>
-    set({
-      heatmapModal: {
-        isOpen: true,
-        candidateId,
-        questionId,
-        isGenerating: false,
-      },
-    }),
-
-  closeHeatmapModal: () =>
-    set({
-      heatmapModal: {
-        isOpen: false,
-        candidateId: null,
-        questionId: null,
-        isGenerating: false,
       },
     }),
 
